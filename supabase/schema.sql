@@ -1,0 +1,108 @@
+-- Laufschule Langefit – Datenbank für die Lauf- und Ganganalyse
+-- In Supabase unter "SQL Editor" komplett einfügen und auf "Run" klicken.
+-- Vorher in der letzten Zeile die eigene E-Mail-Adresse eintragen.
+
+-- 1. Team: nur diese E-Mail-Adressen dürfen Daten sehen und speichern
+create table if not exists public.team_members (
+  email text primary key,
+  name text,
+  added_at timestamptz not null default now()
+);
+
+create or replace function public.is_team()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.team_members
+    where lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+$$;
+
+-- 2. Kund:innen
+create table if not exists public.clients (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  height_cm int,
+  birth_year int,
+  notes text,
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid()
+);
+
+-- 3. Termine (eine Analyse-Sitzung mit bis zu vier Videos)
+create table if not exists public.sessions (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  session_date date not null default current_date,
+  mode text not null default 'run' check (mode in ('run', 'walk')),
+  note text,
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid()
+);
+create index if not exists sessions_client_idx on public.sessions(client_id, session_date desc);
+
+-- 4. Einzelne Videos/Ansichten eines Termins
+create table if not exists public.analyses (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.sessions(id) on delete cascade,
+  view text not null check (view in ('sideR', 'sideL', 'front', 'back')),
+  height_cm int,
+  slow int not null default 1,
+  swap boolean not null default false,
+  summary jsonb,
+  video_path text,
+  frames_path text,
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid(),
+  unique (session_id, view)
+);
+
+-- 5. Zugriff nur fürs Team (Row Level Security)
+alter table public.team_members enable row level security;
+alter table public.clients enable row level security;
+alter table public.sessions enable row level security;
+alter table public.analyses enable row level security;
+
+drop policy if exists "team liest Team" on public.team_members;
+create policy "team liest Team" on public.team_members for select to authenticated using (public.is_team());
+
+drop policy if exists "team clients" on public.clients;
+create policy "team clients" on public.clients for all to authenticated using (public.is_team()) with check (public.is_team());
+
+drop policy if exists "team sessions" on public.sessions;
+create policy "team sessions" on public.sessions for all to authenticated using (public.is_team()) with check (public.is_team());
+
+drop policy if exists "team analyses" on public.analyses;
+create policy "team analyses" on public.analyses for all to authenticated using (public.is_team()) with check (public.is_team());
+
+-- 6. Privater Speicher für Videos und Bewegungsdaten
+insert into storage.buckets (id, name, public)
+values ('analysen', 'analysen', false)
+on conflict (id) do nothing;
+
+drop policy if exists "team liest Dateien" on storage.objects;
+create policy "team liest Dateien" on storage.objects for select to authenticated
+  using (bucket_id = 'analysen' and public.is_team());
+drop policy if exists "team speichert Dateien" on storage.objects;
+create policy "team speichert Dateien" on storage.objects for insert to authenticated
+  with check (bucket_id = 'analysen' and public.is_team());
+drop policy if exists "team ändert Dateien" on storage.objects;
+create policy "team ändert Dateien" on storage.objects for update to authenticated
+  using (bucket_id = 'analysen' and public.is_team());
+drop policy if exists "team löscht Dateien" on storage.objects;
+create policy "team löscht Dateien" on storage.objects for delete to authenticated
+  using (bucket_id = 'analysen' and public.is_team());
+
+-- 7. Erstes Teammitglied: hier die eigene E-Mail-Adresse eintragen
+insert into public.team_members (email, name)
+values ('DEINE-EMAIL@example.com', 'Inhaber:in')
+on conflict (email) do nothing;
+
+-- Weitere Kolleg:innen später:
+--   1. Authentication → Users → "Invite user" mit ihrer E-Mail
+--   2. Hier im SQL Editor:
+--      insert into public.team_members (email, name) values ('kollegin@example.com', 'Name');

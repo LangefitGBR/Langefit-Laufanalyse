@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Langefit Lauf- und Ganganalyse</title>
+<meta name="description" content="Lauf- und Ganganalyse der Laufschule Langefit: Videos aufnehmen, Körperpunkte erkennen, Kennwerte und Verlauf pro Kund:in speichern.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#b83c29">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Langefit">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header class="top band" style="padding-bottom:0">
+  <div class="wrap">
+    <div>
+      <div class="brand" id="crumbs">Laufschule Langefit</div>
+      <h1 id="title">Lauf- und Ganganalyse</h1>
+    </div>
+    <div class="acts">
+      <div class="acts" id="actClients" hidden>
+        <button class="btn" id="newClientBtn">Neue Person</button>
+      </div>
+      <div class="acts" id="actClient" hidden>
+        <button class="btn" id="newRun">Neuer Termin: Laufen</button>
+        <button class="btn ghost" id="newWalk">Gehen</button>
+      </div>
+      <div class="acts" id="actSession" hidden>
+        <div class="seg" role="group" aria-label="Bewegungsart">
+          <button id="mRun" aria-pressed="true">Laufen</button>
+          <button id="mWalk" aria-pressed="false">Gehen</button>
+        </div>
+        <label class="btn" for="rec" style="display:inline-flex;align-items:center">Video aufnehmen</label>
+        <input id="rec" type="file" accept="video/*" capture="environment" hidden>
+        <label class="btn ghost" for="file" style="display:inline-flex;align-items:center">Video wählen</label>
+        <input id="file" type="file" accept="video/*" hidden>
+      </div>
+    </div>
+  </div>
+  <div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0 26px">
+    <span class="save" id="saveState" role="status"></span>
+    <span class="who-am" id="whoAm" hidden><span id="whoMail"></span><button id="logout">Abmelden</button></span>
+  </div>
+</header>
+<div class="banner" id="demoBanner" hidden>Demo-Modus: Die Datenbank ist noch nicht verbunden. Du kannst alles ausprobieren, aber nichts wird gespeichert. (In <b>config.js</b> die Supabase-Werte eintragen.)</div>
+
+<!-- Anmeldung -->
+<main class="band" id="scrLogin" hidden>
+  <div class="login">
+    <div class="panel">
+      <h2 id="loginTitle">Anmelden</h2>
+      <form id="loginForm">
+        <label class="fld"><span>E-Mail</span><input id="lgMail" type="email" autocomplete="username" required></label>
+        <label class="fld" id="lgPwWrap"><span>Passwort</span><input id="lgPw" type="password" autocomplete="current-password"></label>
+        <div class="err" id="lgErr" role="alert"></div>
+        <div class="ctl"><button class="btn pri" id="lgBtn" type="submit">Anmelden</button><button class="btn" type="button" id="lgForgot">Passwort vergessen</button></div>
+      </form>
+      <form id="pwForm" hidden>
+        <p class="small">Lege ein Passwort für dein Konto fest (mindestens 8 Zeichen).</p>
+        <label class="fld"><span>Neues Passwort</span><input id="pw1" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label class="fld"><span>Wiederholen</span><input id="pw2" type="password" autocomplete="new-password" minlength="8" required></label>
+        <div class="err" id="pwErr" role="alert"></div>
+        <div class="ctl"><button class="btn pri" type="submit">Passwort speichern</button></div>
+      </form>
+    </div>
+    <p class="small muted">Zugang nur für das Team der Laufschule Langefit. Neue Kolleg:innen werden von der Inhaberin bzw. dem Inhaber eingeladen.</p>
+  </div>
+</main>
+
+<!-- Kund:innen -->
+<main class="band" id="scrClients" hidden>
+  <div class="wrap">
+    <div class="search"><input id="q" type="search" placeholder="Name suchen" aria-label="Name suchen" autocomplete="off"></div>
+    <ul class="clist" id="clist"></ul>
+    <p class="muted" id="clEmpty" hidden></p>
+  </div>
+</main>
+
+<!-- Profil -->
+<main class="band" id="scrClient" hidden>
+  <div class="wrap prof">
+    <aside class="panel">
+      <h2>Angaben</h2>
+      <form id="clForm">
+        <label class="fld"><span>Name</span><input id="clName" required autocomplete="off"></label>
+        <div class="who" style="margin-bottom:0">
+          <label class="fld"><span>Körpergröße (cm)</span><input id="clHeight" type="number" min="100" max="230" inputmode="numeric"></label>
+          <label class="fld"><span>Geburtsjahr</span><input id="clBirth" type="number" min="1920" max="2030" inputmode="numeric"></label>
+        </div>
+        <label class="fld"><span>Notizen (Beschwerden, Ziele, Schuhe …)</span><textarea id="clNotes"></textarea></label>
+        <div class="ctl"><button class="btn pri" type="submit">Speichern</button><button class="btn danger" type="button" id="clDelete">Person löschen</button></div>
+      </form>
+    </aside>
+    <section>
+      <h2>Verlauf</h2>
+      <div class="trend" id="trend"></div>
+      <div class="scroll"><table class="sess"><thead><tr><th>Datum</th><th>Art</th><th>Videos</th><th>Kadenz</th><th>Knie Aufsatz R / L</th><th>Knie innen R / L</th><th>Becken R / L</th></tr></thead><tbody id="sessRows"></tbody></table></div>
+      <p class="muted small" id="sessEmpty" hidden>Noch keine Termine. Oben „Neuer Termin“ antippen.</p>
+    </section>
+  </div>
+</main>
+
+<!-- Termin / Analyse -->
+<div id="scrSession" hidden>
+<main class="band" style="padding-top:24px">
+  <div class="wrap main">
+    <section aria-label="Video und Skelett" class="sbox" id="sbox">
+      <div class="views" role="tablist" aria-label="Kameraperspektive">
+        <button role="tab" id="v-sideR" aria-selected="true">Seite rechts<small id="vs-sideR">Beispiel</small></button>
+        <button role="tab" id="v-sideL" aria-selected="false">Seite links<small id="vs-sideL">Beispiel</small></button>
+        <button role="tab" id="v-front" aria-selected="false">Vorne<small id="vs-front">Beispiel</small></button>
+        <button role="tab" id="v-back" aria-selected="false">Hinten<small id="vs-back">Beispiel</small></button>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="cv"></canvas>
+        <div class="over" id="over"><div><div id="ovT" style="font-weight:600">Bewegung wird erkannt …</div><div class="bar"><i id="ovB"></i></div><div id="ovS" class="small" style="opacity:.8"></div></div></div>
+      </div>
+      <div class="ctl">
+        <button class="btn" id="play" aria-label="Wiedergabe">Pause</button>
+        <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Zeitpunkt">
+        <select id="speed" class="btn" aria-label="Geschwindigkeit"><option value="1">1×</option><option value="0.5">0,5×</option><option value="0.25" selected>0,25×</option></select>
+        <button class="btn" id="mark">Winkel messen</button>
+        <button class="btn" id="swap" title="Falls die Erkennung links und rechts vertauscht">L/R tauschen</button>
+        <button class="btn" id="big">Großansicht</button>
+      </div>
+      <div class="read" id="read"></div>
+      <div class="src muted" id="src"><span class="lgd"><i style="background:var(--tar)"></i>Rechts</span><span class="lgd"><i style="background:var(--far)"></i>Links</span><span id="srcT"></span></div>
+    </section>
+    <aside class="panel" aria-label="Kennwerte">
+      <div class="who">
+        <label class="fld" style="margin:0"><span>Körpergröße (cm)</span><input id="hgt" type="number" min="100" max="230" value="178" inputmode="numeric"></label>
+        <label class="fld" style="margin:0"><span>Aufnahme dieser Ansicht</span><select id="slow"><option value="1">Normal (30–60 fps)</option><option value="4">Zeitlupe 120 fps</option><option value="8">Zeitlupe 240 fps</option></select></label>
+      </div>
+      <div id="metrics"></div>
+      <p class="small muted" style="margin:10px 0 0">Orientierungswerte für Freizeitsportler:innen; sie hängen von Tempo, Körpergröße und Untergrund ab.</p>
+      <div class="ctl"><button class="btn danger" id="delView" hidden>Video dieser Ansicht löschen</button></div>
+    </aside>
+  </div>
+</main>
+
+<section class="band" style="padding-top:8px">
+  <div class="wrap two">
+    <div>
+      <h2 id="kTitle">Kniebeugung über den Schrittzyklus</h2>
+      <div class="fig" id="kfig"><svg id="ksvg" role="img" aria-label="Winkel über den Schrittzyklus"></svg></div>
+    </div>
+    <div>
+      <h2>Bodenkontakte</h2>
+      <div class="tl" id="tl"></div>
+      <div class="sym" id="sym"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:8px">
+  <div class="wrap">
+    <h2>Einzelne Schritte</h2>
+    <div class="scroll"><table id="steps"><thead><tr id="stHead"></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:8px">
+  <div class="wrap out">
+    <div>
+      <h2>Einschätzung und Export</h2>
+      <label for="note" class="small muted">Notiz zum Termin (wird automatisch gespeichert und erscheint im Bericht)</label>
+      <textarea id="note" placeholder="Auffälligkeiten, Empfehlungen, nächste Übungen"></textarea>
+      <div class="ctl"><button class="btn pri" id="dl">Bericht herunterladen</button><button class="btn" id="csv">Messdaten (CSV)</button><button class="btn" id="copy">Zusammenfassung kopieren</button></div>
+      <div class="msg" id="msg" role="status"></div>
+    </div>
+    <div>
+      <h2>So gelingt die Aufnahme</h2>
+      <ul class="tips">
+        <li>Oben die Perspektive wählen (Seite rechts = rechtes Bein zur Kamera, Seite links, Vorne, Hinten), dann „Video aufnehmen“. Nach dem Stoppen startet die Auswertung von selbst und wird gespeichert.</li>
+        <li>Tablet auf Hüfthöhe, 3–5 m Abstand, ruhig aufgestellt; bei Vorne und Hinten genau mittig zum Laufband.</li>
+        <li>Ganzer Körper inklusive Füße im Bild, heller Raum, eng anliegende Kleidung, Shorts für die Kniewinkel.</li>
+        <li>6–12 Sekunden gleichmäßiges Tempo reichen; ausgewertet werden die ersten 12 Sekunden. Bei Zeitlupe (120/240 fps) das rechts einstellen.</li>
+        <li>Zum Zeigen „Großansicht“ antippen und mit dem Regler Bild für Bild durchgehen.</li>
+      </ul>
+      <p class="small muted">Zweidimensionale Schätzung aus Videos; keine ärztliche oder physiotherapeutische Diagnose. Am aussagekräftigsten ist der Vergleich derselben Person bei gleichem Tempo über die Zeit.</p>
+    </div>
+  </div>
+</section>
+</div>
+
+<div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="box">
+    <h2 id="dlgT" style="font-size:26px">Bestätigen</h2>
+    <div id="dlgBody"></div>
+    <div class="row"><button class="btn" id="dlgNo">Abbrechen</button><button class="btn pri" id="dlgYes">OK</button></div>
+  </div>
+</div>
+
+<footer class="band" style="background:var(--pan);padding-block:20px">
+  <div class="wrap small muted">Laufschule Langefit · Videos und Messwerte liegen in der Datenbank der Laufschule (Supabase, EU-Rechenzentrum) und sind nur für angemeldete Teammitglieder sichtbar.</div>
+</footer>
+
+<script src="config.js"></script>
+<script src="lib/supabase.js"></script>
+<script src="mp/pose.js"></script>
+<script src="js/core.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+/* Analyse-Ansicht: Video, Skelett, Kennwerte, Kurven, Export.
+   Die Verbindung zur Datenbank (Speichern/Laden) liegt in app.js und läuft über die Funktionen in window.Ana und die Haken in window.AnaHooks. */
+(function(){
+const $=s=>document.querySelector(s),cv=$("#cv"),ctx=cv.getContext("2d");
+const POSE_BASE=new URL("mp/",location.href).href;
+const VN={sideR:"Seite rechts",sideL:"Seite links",front:"Vorne",back:"Hinten"},bv=v=>String(v).startsWith("side")?"side":v;
+const EMPTY={frames:[],demo:false,video:null,res:null,swap:false,eswap:false,slow:1,name:"",saved:false,url:""};
+const V={};for(const k in VN)V[k]={...EMPTY,frames:LF.synth("run",bv(k)),demo:true};
+const st={mode:"run",view:"sideR",playing:true,speed:.25,t:0,last:performance.now(),marks:[],marking:false,busy:false,height:178,client:"",date:new Date()};
+const H=()=>window.AnaHooks||{};
+const vw=()=>V[st.view],isSide=()=>bv(st.view)=="side";
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f0=(v,d=0)=>Number.isFinite(v)?v.toLocaleString("de-DE",{maximumFractionDigits:d,minimumFractionDigits:d}):"–";
+const COMMON_A=[["cad","Kadenz","Schritte/min",0],["ct","Bodenkontaktzeit","ms",0],["flight","Flugzeit","ms",0]],COMMON_B=[["osc","Vertikale Oszillation","cm",1],["sym","Seitendifferenz Kontaktzeit","%",1]];
+const DEFS={side:[...COMMON_A,["kIC","Kniebeugung beim Aufsatz","°",0],["kSt","Kniebeugung max. Stützphase","°",0],["kSw","Kniebeugung max. Schwungphase","°",0],["trunk","Rumpfvorlage","°",1],["shank","Unterschenkelwinkel beim Aufsatz","°",1],["over","Ferse vor Hüfte beim Aufsatz","cm",0],...COMMON_B],
+ front:[...COMMON_A,["fppa","Knie nach innen, max. Stützphase","°",1],["drop","Beckenabsenkung Gegenseite","°",1],["lean","Rumpf seitlich zur Standbeinseite","°",1],["sw","Spurbreite","cm",0],["cross","Schritte über die Mittellinie","%",0],...COMMON_B]};
+const defs=v=>DEFS[bv(v)=="side"?"side":"front"].filter(d=>!(d[0]=="flight"&&st.mode=="walk"));
+const rng=r=>!r||(r[0]==null&&r[1]==null)?"kein fester Bereich":r[0]==null?"bis "+f0(r[1]):r[1]==null?"ab "+f0(r[0]):f0(r[0])+"–"+f0(r[1]);
+const lab={ok:"Im Bereich",hi:"Erhöht",lo:"Niedrig","":""};
+const slowK=v=>V[v].demo?1:V[v].slow||1;
+function framesOf(v){const o=V[v],k=slowK(v);let sw=o.swap;if(bv(v)=="side"&&!o.demo){const n=LF.nearLeg(o.frames);if(n&&n!=(v=="sideR"?"R":"L"))sw=!sw}o.eswap=sw;return o.frames.map(f=>{const g=sw?{...f,L:f.R,R:f.L}:f;return k==1&&!sw?f:{...g,t:f.t/k}})}
+function compute(v){V[v].res=V[v].frames.length?LF.analyze(framesOf(v),{height:st.height||178,mode:st.mode,view:bv(v),near:bv(v)=="side"?(v=="sideR"?"R":"L"):null}):null}
+function recompute(){for(const v in V)compute(v);renderAll()}
+function demoText(){return"Beispieldaten: simulierte "+(st.mode=="run"?"Läuferin":"Gehende")+(isSide()?", "+(st.view=="sideR"?"rechte":"linke")+" Seite":st.view=="front"?" von vorne":" von hinten")+", 178 cm, Laufband."}
+const hasVid=o=>!o.demo&&(o.video||o.frames.length);
+function renderTabs(){for(const v in VN){const b=$("#v-"+v);b.setAttribute("aria-selected",v==st.view);$("#vs-"+v).textContent=V[v].demo?"Beispiel":!hasVid(V[v])?"Kein Video":V[v].res?f0(V[v].res.sum.cad)+" Schritte/min":"Video"}
+ $("#srcT").textContent=vw().demo?demoText():hasVid(vw())?(vw().saved?"Gespeichertes Video":"Eigenes Video: "+vw().name):"Noch kein Video für diese Ansicht.";
+ $("#slow").value=String(vw().slow||1);$("#delView").hidden=!hasVid(vw());
+ $("#mRun").setAttribute("aria-pressed",st.mode=="run");$("#mWalk").setAttribute("aria-pressed",st.mode=="walk")}
+function renderAll(){
+ renderTabs();const r=vw().res,R=LF.ref(st.mode,st.view),side=isSide();
+ $("#stHead").innerHTML=(side?["#","Seite","Zeit (s)","Kontakt (ms)","Knie bei Aufsatz","Knie max. Stütz","Unterschenkel","Fuß vor Hüfte (cm)","Fußaufsatz"]:["#","Seite","Zeit (s)","Kontakt (ms)","Knie nach innen","Becken Gegenseite","Rumpf seitlich","Fuß zur Mitte (cm)"]).map(h=>`<th>${h}</th>`).join("");
+ $("#kTitle").textContent=side?"Kniebeugung über den Schrittzyklus":"Knie nach innen über den Schrittzyklus";
+ if(!r){$("#metrics").innerHTML=hasVid(vw())||vw().demo?'<p class="muted">Zu wenige erkannte Bilder für eine Auswertung. Bitte ein längeres Video mit ganzem Körper laden.</p>':'<p class="muted">Noch kein Video für „'+VN[st.view]+'“. Oben „Video aufnehmen“ oder „Video wählen“ antippen.</p>';$("#tl").innerHTML="";$("#sym").innerHTML="";$("#steps tbody").innerHTML="";drawK();return}
+ const s=r.sum;
+ $("#metrics").innerHTML=(side&&r.near?`<p class="small muted" style="margin:0 0 8px">Ausgewertet: ${r.near=="R"?"rechtes":"linkes"} Bein (zur Kamera). Das verdeckte Bein wird hier nicht gewertet.</p>`:"")+(side?`<div class="mt"><span class="l">Fußaufsatz</span><span class="v" style="font-size:24px">${esc(s.strike)}</span></div>`:"")+defs(st.view).map(([k,l,u,d])=>{const v=s[k],c=LF.status(v,R[k]);return`<div class="mt"><span class="l">${l}</span><span class="v">${f0(v,d)}<small>${u}</small></span><span class="r">Orientierung: ${rng(R[k])}</span><span class="chip ${c}">${lab[c]}</span></div>`}).join("");
+ const T=s.dur,t0=s.t0;
+ $("#tl").innerHTML=["R","L"].map(sd=>`<div class="row"><span>${sd=="R"?"Rechts":"Links"}</span><div class="trk">${r.segs[sd].map(([a,b])=>`<span style="left:${(r.ser[a].t-t0)/T*100}%;width:${Math.max(.4,(r.ser[b].t-r.ser[a].t)/T*100)}%;background:${sd=="R"?"var(--tar)":"var(--far)"}"></span>`).join("")}</div></div>`).join("")+`<div class="ax"><span>0 s</span><span>${f0(T/2,1)} s</span><span>${f0(T,1)} s</span></div>`;
+ const pair=(t,a,b,u,k)=>{const ra=R[k],ca=LF.status(a,ra),cb=LF.status(b,ra);return`<div><span class="small muted">${t}</span><b>${f0(a)}${u} / ${f0(b)}${u}</b>${ca=="hi"||cb=="hi"?`<span class="chip hi" style="text-align:left;display:block">${ca=="hi"&&cb=="hi"?"Beidseitig erhöht":ca=="hi"?"Rechts erhöht":"Links erhöht"}</span>`:""}</div>`};
+ const sR=V.sideR.res&&!V.sideR.demo?V.sideR.res.sum:null,sL=V.sideL.res&&!V.sideL.demo?V.sideL.res.sum:null;
+ $("#sym").innerHTML=side?(sR&&sL?`<div><span class="small muted">Kontakt R / L</span><b>${f0(sR.ct)} / ${f0(sL.ct)} ms</b></div>`+pair("Knie Aufsatz R / L",sR.kIC,sL.kIC,"°","kIC")+pair("Knie max. Stütz R / L",sR.kSt,sL.kSt,"°","kSt"):`<div style="grid-column:1/-1"><span class="small muted">Seitenvergleich</span><p class="small" style="margin:4px 0 0">Für rechts gegen links auch „${st.view=="sideR"?"Seite links":"Seite rechts"}“ aufnehmen; dann stehen hier beide Beine nebeneinander.</p></div>`):`<div><span class="small muted">Kontakt R / L</span><b>${f0(s.ctR)} / ${f0(s.ctL)} ms</b></div>`+pair("Knie nach innen R / L",s.aR,s.aL,"°","fppa")+pair("Becken bei Stand R / L",s.dR,s.dL,"°","drop");
+ $("#steps tbody").innerHTML=r.steps.map((x,i)=>`<tr><td>${i+1}</td><td>${x.side=="R"?"Rechts":"Links"}</td><td>${f0(x.t,2)}</td><td>${f0(x.ct)}</td>`+(side?`<td>${f0(x.kIC)}°</td><td>${f0(x.kSt)}°</td><td>${f0(x.shank,1)}°</td><td>${f0(x.over)}</td><td>${x.strike}</td>`:`<td>${f0(x.fppa,1)}°</td><td>${f0(x.drop,1)}°</td><td>${f0(x.lean,1)}°</td><td>${f0(x.lat)}</td>`)+`</tr>`).join("");
+ drawK();
+}
+function kSVG(r,v,W,Hh,c){
+ if(!r)return`<text x="${W/2}" y="${Hh/2}" text-anchor="middle">Keine vollständigen Schrittzyklen erkannt</text>`;
+ const side=bv(v)=="side",lo=side?0:-10,hi=side?(st.mode=="run"?120:80):(st.mode=="run"?25:20),step=side?20:5;
+ const m={l:44,r:W<520?58:72,t:14,b:38},X=q=>m.l+q/100*(W-m.l-m.r),Y=x=>Hh-m.b-(x-lo)/(hi-lo)*(Hh-m.t-m.b);
+ let o="";const to=Math.max(r.to.R||0,r.to.L||0);const T=(x,y,t,a)=>`<text x="${x}" y="${y}" text-anchor="${a||"middle"}" style="fill:${c.mut};stroke:${c.bg}">${t}</text>`;
+ if(to)o+=`<rect x="${X(0)}" y="${m.t}" width="${X(to)-X(0)}" height="${Hh-m.t-m.b}" fill="${c.band}"/>`+T(X(to/2),m.t+18,"Stützphase")+T(X((to+100)/2),m.t+18,"Schwungphase");
+ for(let x=lo;x<=hi;x+=step)o+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(x)}" y2="${Y(x)}" stroke="${x==0&&!side?c.mut:c.line}"/>`+T(m.l-8,Y(x)+5,x+"°","end");
+ if(!side)o+=T(m.l+6,Y(hi)+16,"innen ↑","start")+T(m.l+6,Y(lo)-6,"außen ↓","start");
+ for(const q of(W<520?[0,50,100]:[0,25,50,75,100]))o+=T(X(q),Hh-m.b+22,q+" %");
+ const path=a=>a.map((x,q)=>(q?"L":"M")+X(q).toFixed(1)+" "+Y(Math.max(lo,Math.min(hi,x))).toFixed(1)).join("");
+ for(const sd of["L","R"]){const col=sd=="R"?c.r:c.l;for(const a of r.curves[sd])o+=`<path d="${path(a)}" fill="none" stroke="${col}" stroke-opacity=".22" stroke-width="1.2"/>`}
+ const ends=[];for(const sd of["L","R"]){const mc=r.mean[sd];if(!mc)continue;const col=sd=="R"?c.r:c.l;o+=`<path d="${path(mc)}" fill="none" stroke="${col}" stroke-width="3.2" stroke-linejoin="round"/>`;ends.push([sd,Y(Math.max(lo,Math.min(hi,mc[100]))),col])}
+ if(ends.length==2&&Math.abs(ends[0][1]-ends[1][1])<16){const up=ends[0][1]<ends[1][1]?0:1;ends[up][1]-=8;ends[1-up][1]+=8}
+ for(const[sd,y,col]of ends)o+=`<text x="${W-m.r+6}" y="${y+5}" style="fill:${col};stroke:${c.bg};font-weight:600">${sd=="R"?"Rechts":"Links"}</text>`;
+ return o;
+}
+const ksvg=$("#ksvg");function drawK(){const W=ksvg.clientWidth,Hh=ksvg.clientHeight;if(!W)return;ksvg.innerHTML=kSVG(vw().res,st.view,W,Hh,{band:"rgba(194,65,45,.09)",line:"var(--line)",mut:"var(--mut)",bg:"var(--bg)",r:"var(--tar)",l:"var(--far)"})}
+const kro=new ResizeObserver(drawK);kro.observe(ksvg);
+/* Bühne */
+const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+let col={tar:"#e8644d",far:"#9aa3ae"},colN=0,lastRead="";
+function fit(){const o=vw(),f=o.frames[0]||{w:16,h:9},W=cv.clientWidth,Hh=cv.clientHeight,w=o.video&&o.video.videoWidth?o.video.videoWidth:f.w,h=o.video&&o.video.videoHeight?o.video.videoHeight:f.h,s=Math.min(W/w,Hh/h);return{s,ox:(W-w*s)/2,oy:(Hh-h*s)/2,w,h}}
+function frameAt(t){const fr=vw().frames;if(!fr.length)return null;let lo=0,hi=fr.length-1;while(lo<hi){const m=(lo+hi)>>1;if(fr[m].t<t)lo=m+1;else hi=m}const f=fr[lo];if(Math.abs(f.t-t)>.25)return null;return vw().eswap?{...f,L:f.R,R:f.L}:f}
+function label(t,x,y,a){ctx.textAlign=a||"left";ctx.strokeText(t,x,y);ctx.fillText(t,x,y)}
+function draw(){
+ const dpr=devicePixelRatio||1,W=cv.clientWidth,Hh=cv.clientHeight;if(!W)return;if(cv.width!=Math.round(W*dpr)||cv.height!=Math.round(Hh*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,Hh);const o=vw(),F=fit(),P=p=>[F.ox+p.x*F.s,F.oy+p.y*F.s];
+ if(colN--<=0){const cs=getComputedStyle(document.documentElement);col={tar:cs.getPropertyValue("--tar").trim()||"#e8644d",far:cs.getPropertyValue("--far").trim()||"#9aa3ae"};colN=60}
+ if(o.video){ctx.fillStyle="#1b1d21";ctx.fillRect(0,0,W,Hh);if(o.video.readyState>=2)ctx.drawImage(o.video,F.ox,F.oy,F.w*F.s,F.h*F.s)}
+ else if(!o.demo){ctx.fillStyle="#1b1d21";ctx.fillRect(0,0,W,Hh);ctx.textAlign="center";ctx.fillStyle="#f2f2f0";ctx.font="700 26px 'Barlow Condensed',sans-serif";ctx.fillText(o.frames.length?"Video wird geladen …":"Noch kein Video für „"+VN[st.view]+"“",W/2,Hh/2-8);if(!o.frames.length){ctx.font="500 16px Barlow,sans-serif";ctx.fillStyle="#b9bbbf";ctx.fillText("„Video aufnehmen“ oder „Video wählen“ antippen",W/2,Hh/2+20)}}
+ else{const g=ctx.createLinearGradient(0,0,0,Hh);g.addColorStop(0,"#25282d");g.addColorStop(1,"#17181b");ctx.fillStyle=g;ctx.fillRect(0,0,W,Hh);const gy=F.oy+640*F.s;
+  if(isSide()){ctx.fillStyle="#2f3238";ctx.fillRect(F.ox+120*F.s,gy,760*F.s,18*F.s);ctx.fillStyle="#3c4047";ctx.fillRect(F.ox+120*F.s,gy,760*F.s,3*F.s);const off=(st.t*3.2*300*F.s)%(60*F.s);ctx.fillStyle="#454951";for(let x=F.ox+120*F.s-off;x<F.ox+880*F.s;x+=60*F.s)if(x>F.ox+120*F.s)ctx.fillRect(x,gy+8*F.s,22*F.s,3*F.s)}
+  else{ctx.fillStyle="#2f3238";ctx.beginPath();ctx.moveTo(F.ox+380*F.s,gy-40*F.s);ctx.lineTo(F.ox+620*F.s,gy-40*F.s);ctx.lineTo(F.ox+680*F.s,gy+20*F.s);ctx.lineTo(F.ox+320*F.s,gy+20*F.s);ctx.fill();ctx.strokeStyle="#454951";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(F.ox+500*F.s,gy-40*F.s);ctx.lineTo(F.ox+500*F.s,gy+20*F.s);ctx.stroke()}}
+ const f=frameAt(st.t),r=o.res,nr=isSide()&&r&&r.near?r.near:null;
+ if(!f&&lastRead){$("#read").innerHTML="";lastRead=""}
+ if(f&&f.L&&f.R){
+  const lw=Math.max(3,Math.min(9,7*F.s*(o.video?Math.max(F.w,F.h)/1000:1)));
+  const limb=(j,c)=>{ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.lineCap="round";ctx.lineJoin="round";const seg=pts=>{if(pts.some(p=>!p))return;ctx.beginPath();pts.forEach((p,i)=>{const[x,y]=P(p);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()};
+   seg([j.hip,j.kn,j.an,j.he,j.to,j.an]);if(j.el)seg([j.sh,j.el,j.wr]);ctx.fillStyle="#fff";for(const p of[j.hip,j.kn,j.an])if(p){const[x,y]=P(p);ctx.beginPath();ctx.arc(x,y,lw*.55,0,7);ctx.fill()}};
+  const sh=mid(f.L.sh,f.R.sh),hp=mid(f.L.hip,f.R.hip);
+  if(nr){ctx.globalAlpha=.35;limb(f[nr=="R"?"L":"R"],col.far);ctx.globalAlpha=1}else limb(f.L,col.far);ctx.strokeStyle="#e9e9e6";ctx.lineWidth=lw*1.2;ctx.beginPath();ctx.moveTo(...P(hp));ctx.lineTo(...P(sh));ctx.stroke();
+  if(!isSide()){ctx.lineWidth=lw*.8;for(const[a,b]of[[f.L.hip,f.R.hip],[f.L.sh,f.R.sh]]){ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke()}}
+  if(f.nose){const[x,y]=P(f.nose);ctx.fillStyle="#e9e9e6";ctx.beginPath();ctx.arc(x,y,lw*2,0,7);ctx.fill()}
+  limb(f[nr||"R"],col.tar);
+  const tt=st.t/slowK(st.view),k=r&&r.ser.find(x=>x.t>=tt-1e-6);
+  ctx.font="600 15px Barlow,sans-serif";ctx.lineWidth=4;ctx.strokeStyle="rgba(20,21,24,.85)";ctx.fillStyle="#fff";
+  if(k){if(isSide()){const q=nr||"R",[kx,ky]=P(f[q].kn),[sx,sy]=P(sh);label(f0(k[q].knee)+"°",kx+12,ky-8);label("Rumpf "+f0(k.trunk)+"°",sx+14,sy)}
+   else{for(const s of["L","R"]){const[kx,ky]=P(f[s].kn),out=f[s].kn.x<hp.x?-1:1;label(f0(k[s].fppa)+"°",kx+out*12,ky+5,out<0?"right":"left")}
+    const rx=Math.max(f.L.hip.x,f.R.hip.x),[hx,hy]=P({x:rx,y:hp.y});label("Becken "+f0(Math.abs(k.tilt))+"°",hx+14,hy+5)}
+   setRead(k)}
+ }
+ for(const [i,m] of st.marks.entries()){const[x,y]=P(m);ctx.fillStyle="#ffd84d";ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fill();if(i){const[px,py]=P(st.marks[i-1]);ctx.strokeStyle="#ffd84d";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x,y);ctx.stroke()}}
+ if(st.marks.length==3){const[x,y]=P(st.marks[1]);ctx.font="700 18px Barlow,sans-serif";ctx.lineWidth=4;ctx.strokeStyle="rgba(20,21,24,.9)";ctx.fillStyle="#ffd84d";label(f0(LF.ang3(...st.marks),1)+"°",x+14,y-12)}
+}
+function setRead(k){const r=vw().res,tt=st.t/slowK(st.view),on=sd=>r&&r.segs[sd].some(([a,b])=>r.ser[a].t<=tt&&tt<=r.ser[b].t);
+ const c=on("R")?"Rechts":on("L")?"Links":r&&r.near?"Nein":st.mode=="run"?"Flug":"Beide";
+ const html=`<div>Zeit<b>${f0(st.t,2)} s</b></div>`+(isSide()?(r&&r.near?`<div>Knie ${r.near=="R"?"rechts":"links"}<b>${f0(k[r.near].knee)}°</b></div><div>Oberschenkel<b>${f0(k[r.near].thigh)}°</b></div>`:`<div>Knie rechts<b>${f0(k.R.knee)}°</b></div><div>Knie links<b>${f0(k.L.knee)}°</b></div>`)+`<div>Rumpf<b>${f0(k.trunk,1)}°</b></div>`:`<div>Knie innen R<b>${f0(k.R.fppa)}°</b></div><div>Knie innen L<b>${f0(k.L.fppa)}°</b></div><div>Becken<b>${f0(Math.abs(k.tilt),1)}° ${Math.abs(k.tilt)<.5?"":k.tilt>0?"L tiefer":"R tiefer"}</b></div>`)+`<div>Bodenkontakt<b>${c}</b></div>`;
+ if(html!=lastRead){$("#read").innerHTML=html;lastRead=html}}
+function dur(){const o=vw(),e=(o.frames.at(-1)||{t:0}).t;return o.video?Math.min(o.video.duration||e,e+.05):e}
+function active(){return!$("#scrSession").hidden}
+function loop(now){const dt=Math.min(.1,(now-st.last)/1000),o=vw();st.last=now;
+ if(active()){
+  if(o.video&&!st.busy){if(st.playing){o.video.playbackRate=st.speed;if(o.video.paused)o.video.play().catch(()=>{})}else if(!o.video.paused)o.video.pause();st.t=o.video.currentTime;if(st.t>=dur()&&st.playing&&dur()>0)o.video.currentTime=o.frames[0]?.t||0}
+  else if(!o.video&&st.playing&&!matchMedia("(prefers-reduced-motion:reduce)").matches)st.t=(st.t+dt*st.speed)%Math.max(.1,dur());
+  if(document.activeElement!==$("#scrub"))$("#scrub").value=Math.round(st.t/Math.max(.01,dur())*1000);
+  if(!st.busy)draw()}
+ else if(o.video&&!o.video.paused)o.video.pause();
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+const setPlay=p=>{st.playing=p;$("#play").textContent=p?"Pause":"Abspielen"};
+$("#play").onclick=()=>setPlay(!st.playing);
+$("#scrub").oninput=e=>{setPlay(false);st.t=e.target.value/1000*dur();if(vw().video)vw().video.currentTime=st.t};
+$("#speed").onchange=e=>{st.speed=+e.target.value};
+/* Ansichten */
+function setView(v){if(st.busy||v==st.view)return;if(vw().video)vw().video.pause();st.view=v;st.marks=[];st.t=vw().video?vw().video.currentTime:0;lastRead="";renderAll()}
+for(const v in VN)$("#v-"+v).onclick=()=>setView(v);
+$("#swap").onclick=()=>{if(!hasVid(vw()))return;vw().swap=!vw().swap;compute(st.view);renderAll();say(vw().swap?"Links und rechts sind für diese Ansicht getauscht.":"Seiten wieder wie erkannt.");H().onSettings&&H().onSettings(st.view)};
+const sbox=$("#sbox");
+function setBig(b){sbox.classList.toggle("big",b);$("#big").textContent=b?"Schließen":"Großansicht";document.body.style.overflow=b?"hidden":""}
+$("#big").onclick=()=>setBig(!sbox.classList.contains("big"));
+document.addEventListener("keydown",e=>{if(e.key=="Escape"&&sbox.classList.contains("big"))setBig(false)});
+/* Winkel von Hand */
+$("#mark").onclick=()=>{st.marking=!st.marking;st.marks=[];if(st.marking)setPlay(false);$("#mark").textContent=st.marking?"Messung beenden":"Winkel messen";say(st.marking?"Drei Punkte ins Bild tippen, zum Beispiel Hüfte, Knie, Sprunggelenk. Der Winkel am mittleren Punkt wird angezeigt.":"")};
+cv.addEventListener("pointerdown",e=>{if(!st.marking)return;const b=cv.getBoundingClientRect(),F=fit();if(st.marks.length>=3)st.marks=[];st.marks.push({x:(e.clientX-b.left-F.ox)/F.s,y:(e.clientY-b.top-F.oy)/F.s});
+ if(st.marks.length==3){const a=LF.ang3(...st.marks);say("Gemessener Winkel: "+f0(a,1)+"° (Abweichung von gerade: "+f0(180-a,1)+"°)")}});
+/* Bewegungsart, Eingaben */
+function setMode(m,silent){st.mode=m;for(const v in V)if(V[v].demo)V[v].frames=LF.synth(m,bv(v));if(vw().demo)st.t=0;recompute();if(!silent&&H().onMode)H().onMode(m)}
+$("#mRun").onclick=()=>setMode("run");$("#mWalk").onclick=()=>setMode("walk");
+$("#hgt").onchange=e=>{st.height=+e.target.value||178;recompute();H().onHeight&&H().onHeight(st.height)};
+$("#slow").onchange=e=>{if(!hasVid(vw()))return;vw().slow=+e.target.value||1;compute(st.view);renderAll();H().onSettings&&H().onSettings(st.view)};
+$("#note").oninput=()=>H().onNote&&H().onNote($("#note").value);
+$("#delView").onclick=()=>{if(st.busy)return;H().confirm?H().confirm("Video „"+VN[st.view]+"“ aus diesem Termin löschen?",()=>clearView(st.view,true)):clearView(st.view,true)};
+function clearView(v,notify){const o=V[v];if(o.video){o.video.pause();if(o.video.src.startsWith("blob:"))URL.revokeObjectURL(o.video.src)}Object.assign(o,EMPTY,{frames:[]});if(v==st.view){st.t=0;st.marks=[]}compute(v);renderAll();if(notify&&H().onDelete)H().onDelete(v)}
+/* Video und Erkennung */
+const over=$("#over"),ovB=$("#ovB");over.onclick=()=>{if(!st.busy)over.classList.remove("on")};
+function say(t,bad){const m=$("#msg");m.textContent=t;m.style.color=bad?"var(--warn)":"var(--ok)"}
+let pose=null,poseCb=null;
+async function getPose(){if(pose)return pose;if(typeof Pose==="undefined")throw new Error("Das Erkennungsmodell konnte nicht geladen werden.");
+ const p=new Pose({locateFile:f=>POSE_BASE+f});p.setOptions({modelComplexity:1,smoothLandmarks:true,enableSegmentation:false,minDetectionConfidence:.5,minTrackingConfidence:.5});p.onResults(r=>poseCb&&poseCb(r));await Promise.race([p.initialize(),new Promise((_,no)=>setTimeout(()=>no(new Error("Das Erkennungsmodell lädt nicht (nach 60 s abgebrochen).")),60000))]);pose=p;return p}
+function makeVideo(src,cross){const v=document.createElement("video");v.muted=true;v.playsInline=true;v.setAttribute("playsinline","");v.preload="auto";if(cross)v.crossOrigin="anonymous";v.src=src;v.play().catch(()=>{});return v}
+function waitVideo(v,ms){return new Promise((ok,no)=>{if(v.readyState>=2)ok();v.onloadeddata=ok;v.oncanplay=ok;v.onerror=()=>no(new Error("Dieses Videoformat kann der Browser nicht öffnen."));setTimeout(()=>no(new Error("Das Video lädt nicht (nach "+Math.round(ms/1000)+" s abgebrochen).")),ms)})}
+async function onFile(e){const file=e.target.files[0];e.target.value="";if(!file||st.busy)return;
+ const view=st.view,o=V[view],first=Object.values(V).every(x=>x.demo),v=makeVideo(URL.createObjectURL(file));
+ st.busy=true;setBig(false);over.classList.add("on");$("#ovT").textContent="Video wird geladen …";ovB.style.width="0";$("#ovS").textContent="";
+ try{await waitVideo(v,20000);v.pause();if(!v.videoWidth)throw new Error("Das Video hat kein lesbares Bild.");
+  if(o.video){o.video.pause();if(o.video.src.startsWith("blob:"))URL.revokeObjectURL(o.video.src)}
+  if(first)for(const k in V)if(k!=view)Object.assign(V[k],EMPTY,{frames:[]});
+  Object.assign(o,EMPTY,{video:v,frames:[],name:file.name||"Aufnahme",slow:+$("#slow").value||1});st.t=0;st.marks=[];
+  renderTabs();await track(v,o);
+ }catch(err){st.busy=false;const m=(err&&err.message)||"Die Erkennung ist fehlgeschlagen.",info="Datei: "+(file.name||"Aufnahme")+" · "+(file.type||"Typ unbekannt")+" · "+f0(file.size/1048576,1)+" MB"+(v.videoWidth?" · "+v.videoWidth+"×"+v.videoHeight+" · "+f0(v.duration,1)+" s":"")+" · Modell "+(typeof Pose==="undefined"?"nicht geladen":"geladen");
+  say(m+" "+info,true);$("#ovT").textContent=m;$("#ovS").textContent=info+". Tippen zum Schließen.";compute(view);renderAll();return}
+ st.busy=false;over.classList.remove("on");compute(view);renderAll();setPlay(true);
+ say(o.res?VN[view]+": "+o.res.steps.length+" Schritte ausgewertet.":"Zu wenige Schritte erkannt. Ganzer Körper im Bild hilft.",!o.res);
+ if(o.frames.length&&H().onAnalyzed)H().onAnalyzed(view,file)}
+$("#file").onchange=onFile;$("#rec").onchange=onFile;
+async function track(v,o){
+ $("#ovT").textContent="Erkennungsmodell wird geladen …";const p=await getPose();
+ const fps=30,end=Math.min(v.duration||0,12),total=Math.floor(end*fps),W=v.videoWidth,Hh=v.videoHeight;
+ const seek=t=>new Promise(ok=>{const h=()=>ok();v.addEventListener("seeked",h,{once:true});v.currentTime=t;setTimeout(ok,1500)});
+ const I={sh:[11,12],hip:[23,24],kn:[25,26],an:[27,28],he:[29,30],to:[31,32],el:[13,14],wr:[15,16]};let res=null;poseCb=r=>{res=r};
+ for(let i=0;i<total;i++){const t=i/fps+.001;await seek(t);res=null;await p.send({image:v});
+  const lm=res&&res.poseLandmarks;if(lm){const f={t,w:W,h:Hh,nose:{x:lm[0].x*W,y:lm[0].y*Hh}};for(const[s,j] of[["L",0],["R",1]]){f[s]={};for(const k in I){const q=lm[I[k][j]];f[s][k]={x:q.x*W,y:q.y*Hh,v:q.visibility??1,z:q.z??0}}}o.frames.push(f)}
+  if(i%5==0){ovB.style.width=(i/total*100)+"%";$("#ovT").textContent="Bewegung wird erkannt …";$("#ovS").textContent="Bild "+i+" von "+total+" · "+o.frames.length+" mit Person";st.t=t;draw()}}
+ poseCb=null;o.frames=LF.fixLegs(o.frames);v.currentTime=0;
+}
+/* Export */
+const views=()=>{const own=Object.keys(V).filter(v=>!V[v].demo&&V[v].res);return own.length?own:[st.view].filter(v=>V[v].res)};
+const dateTxt=()=>st.date.toLocaleDateString("de-DE");
+function summaryText(){const vs=views();if(!vs.length)return"Keine Auswertung vorhanden.";
+ return["Laufschule Langefit – "+(st.mode=="run"?"Laufanalyse":"Ganganalyse"),"Athlet:in: "+(st.client||"–")+" · Datum: "+dateTxt()+" · Körpergröße: "+st.height+" cm",
+  ...vs.flatMap(v=>{const s=V[v].res.sum,R=LF.ref(st.mode,v);return["","Ansicht "+VN[v]+":",...(bv(v)=="side"?["Fußaufsatz: "+s.strike]:[]),...defs(v).filter(d=>Number.isFinite(s[d[0]])).map(([k,l,u,d])=>{const c=LF.status(s[k],R[k]);return`${l}: ${f0(s[k],d)} ${u} (Orientierung ${rng(R[k])}${c?", "+lab[c]:""})`})]}),"","Notiz: "+$("#note").value].join("\n")}
+function dlFile(name,data,type){try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);say("Datei erstellt: "+name)}catch(e){say("Herunterladen nicht möglich.",true)}}
+const fname=ext=>"Langefit-"+(st.mode=="run"?"Laufanalyse":"Ganganalyse")+"-"+((st.client||"Analyse").replace(/[^\p{L}\p{N} _-]/gu,"").trim().replace(/\s+/g,"-")||"Analyse")+"-"+st.date.toLocaleDateString("sv-SE")+"."+ext;
+$("#dl").onclick=()=>{const vs=views();if(!vs.length){say("Noch keine Auswertung.",true);return}
+ const pal={band:"#f6e3df",line:"#e3e0db",mut:"#5b5d63",bg:"#ffffff",r:"#c2412d",l:"#6f7884"};
+ const sec=vs.map(v=>{const s=V[v].res.sum,R=LF.ref(st.mode,v);const rows=(bv(v)=="side"?`<tr><td>Fußaufsatz</td><td class=n>${esc(s.strike)}</td><td></td><td></td></tr>`:"")+defs(v).filter(d=>Number.isFinite(s[d[0]])).map(([k,l,u,d])=>{const c=LF.status(s[k],R[k]);return`<tr><td>${l}</td><td class=n>${f0(s[k],d)} ${u}</td><td>${rng(R[k])}</td><td class="${c}">${lab[c]}</td></tr>`}).join("");
+  const extra=bv(v)=="side"?"":`<tr><td>Knie nach innen rechts / links</td><td class=n>${f0(s.aR,1)}° / ${f0(s.aL,1)}°</td><td></td><td></td></tr><tr><td>Becken bei Stand rechts / links</td><td class=n>${f0(s.dR,1)}° / ${f0(s.dL,1)}°</td><td></td><td></td></tr>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300" style="font:14px Arial,sans-serif">${kSVG(V[v].res,v,760,300,pal)}</svg>`.replace(/<text /g,'<text style="paint-order:stroke;stroke:#fff;stroke-width:4px" ');
+  return`<h2>Ansicht ${VN[v]}</h2><table><tr><th>Kennwert</th><th class=n>Wert</th><th>Orientierung</th><th></th></tr>${rows}${extra}</table><h3>${bv(v)=="side"?"Kniebeugung":"Knie nach innen"} über den Schrittzyklus</h3>${svg}`}).join("");
+ const html=`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(fname("html"))}</title><style>body{font:15px/1.5 Arial,sans-serif;color:#16171a;max-width:820px;margin:32px auto;padding:0 20px}h1{color:#b83c29;margin:0 0 4px}h2{margin:28px 0 0;border-top:2px solid #16171a;padding-top:8px}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border-bottom:1px solid #e3e0db;padding:6px 8px;text-align:left}.n{text-align:right;white-space:nowrap}.ok{color:#1d7a4b}.hi,.lo{color:#a86a12}.m{color:#5b5d63;font-size:13px}svg{max-width:100%;height:auto}@media print{h2{break-before:auto}}</style></head><body><h1>Laufschule Langefit</h1><div>${st.mode=="run"?"Laufanalyse":"Ganganalyse"} · ${esc(st.client||"–")} · ${dateTxt()} · ${esc(st.height)} cm</div>${sec}<h2>Notiz</h2><p>${esc($("#note").value).replace(/\n/g,"<br>")}</p><p class=m>Zweidimensionale Schätzung aus Videodaten. Keine medizinische Diagnose.</p></body></html>`;
+ dlFile(fname("html"),html,"text/html")};
+$("#csv").onclick=()=>{const r=vw().res;if(!r){say("Noch keine Auswertung.",true);return}const n=v=>Number.isFinite(v)?v.toFixed(2).replace(".",","):"",side=isSide();
+ const head=side?"Zeit_s;Knie_R_Grad;Knie_L_Grad;Oberschenkel_R_Grad;Oberschenkel_L_Grad;Rumpf_Grad":"Zeit_s;Knie_innen_R_Grad;Knie_innen_L_Grad;Beckenneigung_Grad;Fuss_Mitte_R_cm;Fuss_Mitte_L_cm";
+ const csv=[head+";Kontakt_R;Kontakt_L",...r.ser.map((x,i)=>(side?[x.t,x.R.knee,x.L.knee,x.R.thigh,x.L.thigh,x.trunk]:[x.t,x.R.fppa,x.L.fppa,x.tilt,x.R.lat,x.L.lat]).map(n).join(";")+";"+["R","L"].map(sd=>r.segs[sd].some(([a,b])=>a<=i&&i<=b)?1:0).join(";"))].join("\n");
+ dlFile(fname("csv").replace(".csv","-"+VN[st.view].replace(" ","-")+".csv"),"﻿"+csv,"text/csv")};
+$("#copy").onclick=async()=>{try{await navigator.clipboard.writeText(summaryText());say("Zusammenfassung kopiert.")}catch{say("Kopieren wurde vom Browser blockiert.",true)}};
+/* Schnittstelle für app.js */
+const R1=x=>Math.round(x*10)/10,R3=x=>Math.round(x*1000)/1000,KEYS=["sh","hip","kn","an","he","to","el","wr"];
+function packFrames(fr){return{v:1,keys:KEYS,frames:fr.map(f=>[R3(f.t),f.w,f.h,f.nose?R1(f.nose.x):null,f.nose?R1(f.nose.y):null,...["L","R"].flatMap(s=>KEYS.flatMap(k=>{const p=f[s][k];return[R1(p.x),R1(p.y),Math.round((p.v??1)*100)/100,Math.round((p.z??0)*1000)/1000]}))])}}
+function unpackFrames(d){if(!d||!Array.isArray(d.frames))return[];const K=d.keys||KEYS;return d.frames.map(a=>{const f={t:a[0],w:a[1],h:a[2]};if(a[3]!=null)f.nose={x:a[3],y:a[4]};let i=5;for(const s of["L","R"]){f[s]={};for(const k of K){f[s][k]={x:a[i],y:a[i+1],v:a[i+2],z:a[i+3]};i+=4}}return f})}
+function cleanSum(v){const s=V[v].res&&V[v].res.sum;if(!s)return null;const o={near:V[v].res.near,steps:V[v].res.steps.length};for(const k in s)o[k]=typeof s[k]=="number"?(Number.isFinite(s[k])?Math.round(s[k]*100)/100:null):s[k];return o}
+window.Ana={VN,bv,f0,esc,
+ demo(){for(const k in V){if(V[k].video)V[k].video.pause();Object.assign(V[k],EMPTY,{frames:LF.synth(st.mode,bv(k)),demo:true})}st.view="sideR";st.t=0;st.client="Beispiel Läuferin";st.height=178;st.date=new Date();$("#hgt").value=178;$("#note").value="";recompute()},
+ open(o){for(const k in V){if(V[k].video){V[k].video.pause();if(V[k].video.src.startsWith("blob:"))URL.revokeObjectURL(V[k].video.src)}Object.assign(V[k],EMPTY,{frames:[]})}
+  st.mode=o.mode||"run";st.client=o.client||"";st.height=o.height||178;st.date=o.date?new Date(o.date+"T12:00:00"):new Date();st.view="sideR";st.t=0;st.marks=[];$("#hgt").value=st.height;$("#note").value=o.note||"";setBig(false);say("");recompute()},
+ async addSaved(view,{frames,videoUrl,swap,slow}){const o=V[view];Object.assign(o,EMPTY,{frames:unpackFrames(frames),swap:!!swap,slow:slow||1,saved:true,url:videoUrl||""});compute(view);renderAll();
+  if(videoUrl){const v=makeVideo(videoUrl,true);o.video=v;try{await waitVideo(v,30000);v.pause();v.currentTime=0}catch(e){o.video=null;say("Video „"+VN[view]+"“ konnte nicht geladen werden; das Skelett und die Werte sind trotzdem da.",true)}renderAll()}},
+ firstWithData(){const k=Object.keys(V).find(k=>hasVid(V[k]));if(k&&k!=st.view)setView(k)},
+ get(view){const o=V[view];return{frames:packFrames(o.frames),summary:cleanSum(view),swap:o.swap,slow:o.slow||1,height:st.height}},
+ setSavedFlag(view){V[view].saved=true;renderTabs()},
+ has(view){return hasVid(V[view])},
+ busy(){return st.busy},
+ setMode(m){setMode(m,true)},pack:packFrames,
+ say,setBig,
+ views:()=>Object.keys(V).filter(k=>hasVid(V[k]))};
+recompute();
+})();
