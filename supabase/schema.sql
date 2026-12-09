@@ -79,6 +79,12 @@ create policy "team sessions" on public.sessions for all to authenticated using 
 drop policy if exists "team analyses" on public.analyses;
 create policy "team analyses" on public.analyses for all to authenticated using (public.is_team()) with check (public.is_team());
 
+-- 5b. Freigabe für die Website (nur angemeldete Nutzer; Zugriff zusätzlich über die Regeln oben begrenzt)
+grant usage on schema public to authenticated;
+grant select on public.team_members to authenticated;
+grant select, insert, update, delete on public.clients, public.sessions, public.analyses to authenticated;
+grant execute on function public.is_team() to authenticated;
+
 -- 6. Privater Speicher für Videos und Bewegungsdaten
 insert into storage.buckets (id, name, public)
 values ('analysen', 'analysen', false)

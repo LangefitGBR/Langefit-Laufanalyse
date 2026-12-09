@@ -5,7 +5,7 @@ const CFG=window.LANGEFIT_CONFIG||{},DEMO=!CFG.supabaseUrl||!CFG.supabaseAnonKey
 const BUCKET="analysen",MAXMB=CFG.maxVideoMB||50;
 const needPw=/type=(invite|recovery)/.test(location.hash);
 const sb=DEMO?null:supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-let user=null,team=false,ctx=null,clients=[],pending=0,inited=false;
+let user=null,team=false,teamErr="",ctx=null,clients=[],pending=0,inited=false;
 const SCR=["scrLogin","scrClients","scrClient","scrSession"],ACT=["actClients","actClient","actSession"];
 function show(scr,act){for(const s of SCR)$("#"+s).hidden=s!=scr;for(const a of ACT)$("#"+a).hidden=a!=act;window.scrollTo(0,0)}
 function crumbs(parts){const c=$("#crumbs");c.textContent="";parts.forEach((p,i)=>{if(i)c.append(" / ");if(p.href){const a=document.createElement("a");a.className="crumb";a.href=p.href;a.textContent=p.t;c.append(a)}else c.append(p.t)})}
@@ -122,7 +122,7 @@ window.addEventListener("beforeunload",e=>{if(pending||A.busy()){e.preventDefaul
 async function route(){
  if(DEMO){show("scrSession","actSession");crumbs([{t:"Laufschule Langefit"}]);$("#title").textContent="Lauf- und Ganganalyse";ctx={id:null,client:{name:"Beispiel"},mode:"run",rows:{}};return}
  if(!user||needPwNow){showLogin();return}
- if(!team){showLogin("Du bist als "+user.email+" angemeldet, aber noch nicht für das Team freigeschaltet. Bitte die Inhaberin bzw. den Inhaber, deine E-Mail-Adresse in der Teamliste einzutragen.");$("#whoAm").hidden=false;return}
+ if(!team){showLogin(teamErr?"Angemeldet als "+user.email+", aber die Teamliste konnte nicht gelesen werden ("+teamErr+"). Bitte die Datenbank-Freigaben prüfen (supabase/schema.sql, Abschnitt 5b).":"Du bist als "+user.email+" angemeldet, aber noch nicht für das Team freigeschaltet. Bitte die Inhaberin bzw. den Inhaber, deine E-Mail-Adresse in der Teamliste einzutragen.");$("#whoAm").hidden=false;return}
  if(A.busy()){saveState("Bitte warten, bis die Erkennung fertig ist.","bad");return}
  const h=decodeURIComponent(location.hash.slice(1)),[a,b,c]=h.split("/");
  if(a=="kunde"&&b)return routeClient(b);
@@ -132,7 +132,7 @@ async function route(){
 window.addEventListener("hashchange",route);
 function start(){if(DEMO){$("#demoBanner").hidden=false;A.demo();route()}}
 async function afterAuth(){team=false;
- if(user){$("#whoMail").textContent=user.email;$("#whoAm").hidden=false;try{const r=await q(sb.from("team_members").select("email").limit(1));team=r.length>0}catch(e){team=false;console.error(e);$("#lgErr").textContent="Teamliste konnte nicht gelesen werden: "+((e&&e.message)||e)}}
+ if(user){$("#whoMail").textContent=user.email;$("#whoAm").hidden=false;teamErr="";try{const r=await q(sb.from("team_members").select("email").limit(1));team=r.length>0}catch(e){team=false;console.error(e);teamErr=(e&&e.message)||String(e)}}
  else $("#whoAm").hidden=true;
  route()}
 if(sb)sb.auth.onAuthStateChange((ev,session)=>{const u=session&&session.user||null;if(ev=="PASSWORD_RECOVERY")needPwNow=true;
