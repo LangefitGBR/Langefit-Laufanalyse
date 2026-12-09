@@ -5,7 +5,7 @@ const CFG=window.LANGEFIT_CONFIG||{},DEMO=!CFG.supabaseUrl||!CFG.supabaseAnonKey
 const BUCKET="analysen",MAXMB=CFG.maxVideoMB||50;
 const needPw=/type=(invite|recovery)/.test(location.hash);
 const sb=DEMO?null:supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-let user=null,team=false,ctx=null,clients=[],pending=0;
+let user=null,team=false,ctx=null,clients=[],pending=0,inited=false;
 const SCR=["scrLogin","scrClients","scrClient","scrSession"],ACT=["actClients","actClient","actSession"];
 function show(scr,act){for(const s of SCR)$("#"+s).hidden=s!=scr;for(const a of ACT)$("#"+a).hidden=a!=act;window.scrollTo(0,0)}
 function crumbs(parts){const c=$("#crumbs");c.textContent="";parts.forEach((p,i)=>{if(i)c.append(" / ");if(p.href){const a=document.createElement("a");a.className="crumb";a.href=p.href;a.textContent=p.t;c.append(a)}else c.append(p.t)})}
@@ -20,12 +20,18 @@ async function q(p){const{data,error}=await p;if(error)throw error;return data}
 /* ---------- Anmeldung ---------- */
 function showLogin(msg){show("scrLogin");crumbs([{t:"Laufschule Langefit"}]);$("#title").textContent="Lauf- und Ganganalyse";$("#whoAm").hidden=true;$("#lgErr").textContent=msg||"";$("#loginForm").hidden=needPwNow;$("#pwForm").hidden=!needPwNow;$("#loginTitle").textContent=needPwNow?"Passwort festlegen":"Anmelden"}
 let needPwNow=needPw;
+function loginMsg(m){const map={"Invalid login credentials":"E-Mail oder Passwort stimmt nicht. Falls du noch kein Passwort festgelegt hast: E-Mail eintragen und „Passwort vergessen“ antippen, dann kommt ein Link zum Festlegen.","Email not confirmed":"Die E-Mail-Adresse ist noch nicht bestätigt. Bitte zuerst den Link in der Einladungs-E-Mail öffnen."};return map[m]||m}
 $("#loginForm").onsubmit=async e=>{e.preventDefault();$("#lgErr").textContent="";const email=$("#lgMail").value.trim(),pw=$("#lgPw").value;
+ if(!email){$("#lgErr").textContent="Bitte E-Mail eingeben.";return}
  if(!pw){$("#lgErr").textContent="Bitte Passwort eingeben.";return}
- $("#lgBtn").disabled=true;const{error}=await sb.auth.signInWithPassword({email,password:pw});$("#lgBtn").disabled=false;
- if(error)$("#lgErr").textContent=error.message=="Invalid login credentials"?"E-Mail oder Passwort stimmt nicht.":error.message};
+ const btn=$("#lgBtn");btn.disabled=true;btn.textContent="Wird angemeldet …";
+ try{const{data,error}=await Promise.race([sb.auth.signInWithPassword({email,password:pw}),new Promise((_,no)=>setTimeout(()=>no(new Error("Keine Antwort vom Server (nach 20 s). Internetverbindung prüfen und erneut versuchen.")),20000))]);
+  if(error)$("#lgErr").textContent=loginMsg(error.message);
+  else if(data&&data.user){$("#lgErr").textContent="Angemeldet, Daten werden geladen …";user=data.user;inited=true;await afterAuth()}}
+ catch(err){$("#lgErr").textContent="Anmeldung fehlgeschlagen: "+((err&&err.message)||err)}
+ finally{btn.disabled=false;btn.textContent="Anmelden"}};
 $("#lgForgot").onclick=async()=>{const email=$("#lgMail").value.trim();if(!email){$("#lgErr").textContent="Bitte zuerst die E-Mail-Adresse eintragen.";return}
- const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});$("#lgErr").textContent=error?error.message:"Falls das Konto existiert, kommt gleich eine E-Mail mit einem Link zum Zurücksetzen."};
+ try{const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});$("#lgErr").textContent=error?loginMsg(error.message):"Falls das Konto existiert, kommt gleich eine E-Mail mit einem Link zum Passwort-Festlegen (auch im Spam-Ordner schauen)."}catch(err){$("#lgErr").textContent="Fehlgeschlagen: "+((err&&err.message)||err)}};
 $("#pwForm").onsubmit=async e=>{e.preventDefault();const a=$("#pw1").value,b=$("#pw2").value;if(a.length<8){$("#pwErr").textContent="Mindestens 8 Zeichen.";return}if(a!==b){$("#pwErr").textContent="Die beiden Passwörter stimmen nicht überein.";return}
  const{error}=await sb.auth.updateUser({password:a});if(error){$("#pwErr").textContent=error.message;return}needPwNow=false;history.replaceState(null,"",location.pathname+"#kunden");afterAuth()};
 $("#logout").onclick=async()=>{if(pending){ask("Noch nicht gespeichert","Es wird gerade noch gespeichert. Trotzdem abmelden?","Abmelden",async()=>{await sb.auth.signOut();location.hash=""});return}await sb.auth.signOut();location.hash=""};
@@ -126,10 +132,9 @@ async function route(){
 window.addEventListener("hashchange",route);
 function start(){if(DEMO){$("#demoBanner").hidden=false;A.demo();route()}}
 async function afterAuth(){team=false;
- if(user){$("#whoMail").textContent=user.email;$("#whoAm").hidden=false;try{const r=await q(sb.from("team_members").select("email").limit(1));team=r.length>0}catch(e){team=false}}
+ if(user){$("#whoMail").textContent=user.email;$("#whoAm").hidden=false;try{const r=await q(sb.from("team_members").select("email").limit(1));team=r.length>0}catch(e){team=false;console.error(e);$("#lgErr").textContent="Teamliste konnte nicht gelesen werden: "+((e&&e.message)||e)}}
  else $("#whoAm").hidden=true;
  route()}
-let inited=false;
 if(sb)sb.auth.onAuthStateChange((ev,session)=>{const u=session&&session.user||null;if(ev=="PASSWORD_RECOVERY")needPwNow=true;
  if(!inited||(u&&u.id)!==(user&&user.id)){inited=true;user=u;setTimeout(afterAuth,0)}else if(ev=="PASSWORD_RECOVERY")route()});
 start();
