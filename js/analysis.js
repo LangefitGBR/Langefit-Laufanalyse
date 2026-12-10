@@ -4,7 +4,7 @@
 const $=s=>document.querySelector(s),cv=$("#cv"),ctx=cv.getContext("2d");
 const POSE_BASE=new URL("mp/",location.href).href;
 const VN={sideR:"Seite rechts",sideL:"Seite links",front:"Vorne",back:"Hinten"},bv=v=>String(v).startsWith("side")?"side":v;
-const EMPTY={frames:[],demo:false,video:null,res:null,swap:false,eswap:false,slow:1,name:"",saved:false,url:""};
+const EMPTY={frames:[],demo:false,video:null,res:null,swap:false,eswap:false,slow:1,speed:null,name:"",saved:false,url:""};
 const V={};for(const k in VN)V[k]={...EMPTY,frames:LF.synth("run",bv(k)),demo:true};
 const st={mode:"run",view:"sideR",playing:true,speed:.25,t:0,last:performance.now(),marks:[],marking:false,busy:false,height:178,client:"",date:new Date()};
 const H=()=>window.AnaHooks||{};
@@ -25,7 +25,7 @@ function demoText(){return"Beispieldaten: simulierte "+(st.mode=="run"?"Läuferi
 const hasVid=o=>!o.demo&&(o.video||o.frames.length);
 function renderTabs(){for(const v in VN){const b=$("#v-"+v);b.setAttribute("aria-selected",v==st.view);$("#vs-"+v).textContent=V[v].demo?"Beispiel":!hasVid(V[v])?"Kein Video":V[v].res?f0(V[v].res.sum.cad)+" Schritte/min":"Video"}
  $("#srcT").textContent=vw().demo?demoText():hasVid(vw())?(vw().saved?"Gespeichertes Video":"Eigenes Video: "+vw().name):"Noch kein Video für diese Ansicht.";
- $("#slow").value=String(vw().slow||1);$("#delView").hidden=!hasVid(vw());
+ $("#slow").value=String(vw().slow||1);if(document.activeElement!==$("#spd"))$("#spd").value=vw().speed?String(vw().speed).replace(".",","):"";$("#delView").hidden=!hasVid(vw());$("#rerun").hidden=!vw().video;
  $("#mRun").setAttribute("aria-pressed",st.mode=="run");$("#mWalk").setAttribute("aria-pressed",st.mode=="walk")}
 function renderAll(){
  renderTabs();const r=vw().res,R=LF.ref(st.mode,st.view),side=isSide();
@@ -33,7 +33,7 @@ function renderAll(){
  $("#kTitle").textContent=side?"Kniebeugung über den Schrittzyklus":"Knie nach innen über den Schrittzyklus";
  if(!r){$("#metrics").innerHTML=hasVid(vw())||vw().demo?'<p class="muted">Zu wenige erkannte Bilder für eine Auswertung. Bitte ein längeres Video mit ganzem Körper laden.</p>':'<p class="muted">Noch kein Video für „'+VN[st.view]+'“. Oben „Video aufnehmen“ oder „Video wählen“ antippen.</p>';$("#tl").innerHTML="";$("#sym").innerHTML="";$("#steps tbody").innerHTML="";drawK();return}
  const s=r.sum;
- $("#metrics").innerHTML=(side&&r.near?`<p class="small muted" style="margin:0 0 8px">Ausgewertet: ${r.near=="R"?"rechtes":"linkes"} Bein (zur Kamera). Das verdeckte Bein wird hier nicht gewertet.</p>`:"")+(side?`<div class="mt"><span class="l">Fußaufsatz</span><span class="v" style="font-size:24px">${esc(s.strike)}</span></div>`:"")+defs(st.view).map(([k,l,u,d])=>{const v=s[k],c=LF.status(v,R[k]);return`<div class="mt"><span class="l">${l}</span><span class="v">${f0(v,d)}<small>${u}</small></span><span class="r">Orientierung: ${rng(R[k])}</span><span class="chip ${c}">${lab[c]}</span></div>`}).join("");
+ $("#metrics").innerHTML=(side&&r.near?`<p class="small muted" style="margin:0 0 8px">Ausgewertet: ${r.near=="R"?"rechtes":"linkes"} Bein (zur Kamera). Das verdeckte Bein wird hier nicht gewertet.</p>`:"")+(side?`<div class="mt"><span class="l">Fußaufsatz</span><span class="v" style="font-size:24px">${esc(s.strike)}</span></div>`:"")+speedRows(st.view)+defs(st.view).map(([k,l,u,d])=>{const v=s[k],c=LF.status(v,R[k]);return`<div class="mt"><span class="l">${l}</span><span class="v">${f0(v,d)}<small>${u}</small></span><span class="r">Orientierung: ${rng(R[k])}</span><span class="chip ${c}">${lab[c]}</span></div>`}).join("");
  const T=s.dur,t0=s.t0;
  $("#tl").innerHTML=["R","L"].map(sd=>`<div class="row"><span>${sd=="R"?"Rechts":"Links"}</span><div class="trk">${r.segs[sd].map(([a,b])=>`<span style="left:${(r.ser[a].t-t0)/T*100}%;width:${Math.max(.4,(r.ser[b].t-r.ser[a].t)/T*100)}%;background:${sd=="R"?"var(--tar)":"var(--far)"}"></span>`).join("")}</div></div>`).join("")+`<div class="ax"><span>0 s</span><span>${f0(T/2,1)} s</span><span>${f0(T,1)} s</span></div>`;
  const pair=(t,a,b,u,k)=>{const ra=R[k],ca=LF.status(a,ra),cb=LF.status(b,ra);return`<div><span class="small muted">${t}</span><b>${f0(a)}${u} / ${f0(b)}${u}</b>${ca=="hi"||cb=="hi"?`<span class="chip hi" style="text-align:left;display:block">${ca=="hi"&&cb=="hi"?"Beidseitig erhöht":ca=="hi"?"Rechts erhöht":"Links erhöht"}</span>`:""}</div>`};
@@ -42,6 +42,10 @@ function renderAll(){
  $("#steps tbody").innerHTML=r.steps.map((x,i)=>`<tr><td>${i+1}</td><td>${x.side=="R"?"Rechts":"Links"}</td><td>${f0(x.t,2)}</td><td>${f0(x.ct)}</td>`+(side?`<td>${f0(x.kIC)}°</td><td>${f0(x.kSt)}°</td><td>${f0(x.shank,1)}°</td><td>${f0(x.over)}</td><td>${x.strike}</td>`:`<td>${f0(x.fppa,1)}°</td><td>${f0(x.drop,1)}°</td><td>${f0(x.lean,1)}°</td><td>${f0(x.lat)}</td>`)+`</tr>`).join("");
  drawK();
 }
+function speedInfo(v){const o=V[v],sp=+o.speed,cad=o.res&&o.res.sum.cad;if(!(sp>0))return null;const step=Number.isFinite(cad)&&cad>0?sp/3.6*60/cad:NaN;return{sp,step,pace:60/sp}}
+const paceTxt=p=>{const m=Math.floor(p),s=Math.round((p-m)*60);return m+":"+String(s==60?0:s).padStart(2,"0")};
+function speedRows(v){const i=speedInfo(v);if(!i)return`<div class="mt"><span class="l">Tempo</span><span class="v" style="font-size:18px;font-weight:500;font-family:Barlow,sans-serif;color:var(--mut)">oben eintragen</span><span class="r">Laufband-Tempo in km/h; ergibt die Schrittlänge</span><span></span></div>`;
+ return`<div class="mt"><span class="l">Tempo</span><span class="v">${f0(i.sp,1)}<small>km/h</small></span><span class="r">${st.mode=="run"?"Pace "+paceTxt(i.pace)+" min/km":""}</span><span></span></div><div class="mt"><span class="l">Schrittlänge</span><span class="v">${f0(i.step,2)}<small>m</small></span><span class="r">aus Tempo und Kadenz</span><span></span></div>`}
 function kSVG(r,v,W,Hh,c){
  if(!r)return`<text x="${W/2}" y="${Hh/2}" text-anchor="middle">Keine vollständigen Schrittzyklen erkannt</text>`;
  const side=bv(v)=="side",lo=side?0:-10,hi=side?(st.mode=="run"?120:80):(st.mode=="run"?25:20),step=side?20:5;
@@ -131,6 +135,7 @@ cv.addEventListener("pointerdown",e=>{if(!st.marking)return;const b=cv.getBoundi
 function setMode(m,silent){st.mode=m;for(const v in V)if(V[v].demo)V[v].frames=LF.synth(m,bv(v));if(vw().demo)st.t=0;recompute();if(!silent&&H().onMode)H().onMode(m)}
 $("#mRun").onclick=()=>setMode("run");$("#mWalk").onclick=()=>setMode("walk");
 $("#hgt").onchange=e=>{st.height=+e.target.value||178;recompute();H().onHeight&&H().onHeight(st.height)};
+$("#spd").onchange=e=>{const x=parseFloat(String(e.target.value).replace(",","."));vw().speed=x>0&&x<40?Math.round(x*10)/10:null;renderAll();if(hasVid(vw())&&H().onSettings)H().onSettings(st.view)};
 $("#slow").onchange=e=>{if(!hasVid(vw()))return;vw().slow=+e.target.value||1;compute(st.view);renderAll();H().onSettings&&H().onSettings(st.view)};
 $("#note").oninput=()=>H().onNote&&H().onNote($("#note").value);
 $("#delView").onclick=()=>{if(st.busy)return;H().confirm?H().confirm("Video „"+VN[st.view]+"“ aus diesem Termin löschen?",()=>clearView(st.view,true)):clearView(st.view,true)};
@@ -139,8 +144,10 @@ function clearView(v,notify){const o=V[v];if(o.video){o.video.pause();if(o.video
 const over=$("#over"),ovB=$("#ovB");over.onclick=()=>{if(!st.busy)over.classList.remove("on")};
 function say(t,bad){const m=$("#msg");m.textContent=t;m.style.color=bad?"var(--warn)":"var(--ok)"}
 let pose=null,poseCb=null;
-async function getPose(){if(pose)return pose;if(typeof Pose==="undefined")throw new Error("Das Erkennungsmodell konnte nicht geladen werden.");
- const p=new Pose({locateFile:f=>POSE_BASE+f});p.setOptions({modelComplexity:1,smoothLandmarks:true,enableSegmentation:false,minDetectionConfidence:.5,minTrackingConfidence:.5});p.onResults(r=>poseCb&&poseCb(r));await Promise.race([p.initialize(),new Promise((_,no)=>setTimeout(()=>no(new Error("Das Erkennungsmodell lädt nicht (nach 60 s abgebrochen).")),60000))]);pose=p;return p}
+let acc=1;try{acc=+localStorage.getItem("langefit-acc")||1}catch(e){}
+$("#acc").value=String(acc);$("#acc").onchange=e=>{acc=+e.target.value||1;try{localStorage.setItem("langefit-acc",acc)}catch(e){}say(acc==2?"Hohe Genauigkeit: gilt für die nächste Auswertung. Für ein vorhandenes Video „Neu auswerten“ antippen.":"Standard-Erkennung eingestellt.")};
+async function getPose(){if(pose){pose.setOptions({modelComplexity:acc});return pose}if(typeof Pose==="undefined")throw new Error("Das Erkennungsmodell konnte nicht geladen werden.");
+ const p=new Pose({locateFile:f=>POSE_BASE+f});p.setOptions({modelComplexity:acc,smoothLandmarks:true,enableSegmentation:false,minDetectionConfidence:.5,minTrackingConfidence:.5});p.onResults(r=>poseCb&&poseCb(r));await Promise.race([p.initialize(),new Promise((_,no)=>setTimeout(()=>no(new Error("Das Erkennungsmodell lädt nicht (nach 60 s abgebrochen).")),60000))]);pose=p;return p}
 function makeVideo(src,cross){const v=document.createElement("video");v.muted=true;v.playsInline=true;v.setAttribute("playsinline","");v.preload="auto";if(cross)v.crossOrigin="anonymous";v.src=src;v.play().catch(()=>{});return v}
 function waitVideo(v,ms){return new Promise((ok,no)=>{if(v.readyState>=2)ok();v.onloadeddata=ok;v.oncanplay=ok;v.onerror=()=>no(new Error("Dieses Videoformat kann der Browser nicht öffnen."));setTimeout(()=>no(new Error("Das Video lädt nicht (nach "+Math.round(ms/1000)+" s abgebrochen).")),ms)})}
 async function onFile(e){const file=e.target.files[0];e.target.value="";if(!file||st.busy)return;
@@ -149,14 +156,21 @@ async function onFile(e){const file=e.target.files[0];e.target.value="";if(!file
  try{await waitVideo(v,20000);v.pause();if(!v.videoWidth)throw new Error("Das Video hat kein lesbares Bild.");
   if(o.video){o.video.pause();if(o.video.src.startsWith("blob:"))URL.revokeObjectURL(o.video.src)}
   if(first)for(const k in V)if(k!=view)Object.assign(V[k],EMPTY,{frames:[]});
-  Object.assign(o,EMPTY,{video:v,frames:[],name:file.name||"Aufnahme",slow:+$("#slow").value||1});st.t=0;st.marks=[];
+  Object.assign(o,EMPTY,{video:v,frames:[],name:file.name||"Aufnahme",slow:+$("#slow").value||1,speed:o.speed});st.t=0;st.marks=[];
   renderTabs();await track(v,o);
  }catch(err){st.busy=false;const m=(err&&err.message)||"Die Erkennung ist fehlgeschlagen.",info="Datei: "+(file.name||"Aufnahme")+" · "+(file.type||"Typ unbekannt")+" · "+f0(file.size/1048576,1)+" MB"+(v.videoWidth?" · "+v.videoWidth+"×"+v.videoHeight+" · "+f0(v.duration,1)+" s":"")+" · Modell "+(typeof Pose==="undefined"?"nicht geladen":"geladen");
   say(m+" "+info,true);$("#ovT").textContent=m;$("#ovS").textContent=info+". Tippen zum Schließen.";compute(view);renderAll();return}
  st.busy=false;over.classList.remove("on");compute(view);renderAll();setPlay(true);
- say(o.res?VN[view]+": "+o.res.steps.length+" Schritte ausgewertet.":"Zu wenige Schritte erkannt. Ganzer Körper im Bild hilft.",!o.res);
+ say(o.res?VN[view]+": "+o.res.steps.length+" Schritte ausgewertet"+(o.fixed?", "+o.fixed+" unsichere Punkte geglättet":"")+".":"Zu wenige Schritte erkannt. Ganzer Körper im Bild hilft.",!o.res);
  if(o.frames.length&&H().onAnalyzed)H().onAnalyzed(view,file)}
 $("#file").onchange=onFile;$("#rec").onchange=onFile;
+$("#rerun").onclick=async()=>{const view=st.view,o=V[view],v=o.video;if(!v||st.busy)return;
+ st.busy=true;setPlay(false);setBig(false);over.classList.add("on");$("#ovT").textContent="Wird neu ausgewertet …";ovB.style.width="0";$("#ovS").textContent=acc==2?"Hohe Genauigkeit":"Standard-Erkennung";
+ const keep={frames:o.frames,swap:o.swap};o.frames=[];
+ try{await track(v,o)}catch(err){o.frames=keep.frames;st.busy=false;const m=(err&&err.message)||"Fehlgeschlagen";say(m,true);$("#ovT").textContent=m;$("#ovS").textContent="Die bisherige Auswertung bleibt erhalten. Tippen zum Schließen.";compute(view);renderAll();return}
+ st.busy=false;over.classList.remove("on");compute(view);renderAll();setPlay(true);
+ say(o.res?VN[view]+" neu ausgewertet: "+o.res.steps.length+" Schritte"+(o.fixed?", "+o.fixed+" unsichere Punkte geglättet":"")+".":"Zu wenige Schritte erkannt.",!o.res);
+ if(o.frames.length&&H().onAnalyzed)H().onAnalyzed(view,null)};
 async function track(v,o){
  $("#ovT").textContent="Erkennungsmodell wird geladen …";const p=await getPose();
  const fps=30,end=Math.min(v.duration||0,12),total=Math.floor(end*fps),W=v.videoWidth,Hh=v.videoHeight;
@@ -165,19 +179,19 @@ async function track(v,o){
  for(let i=0;i<total;i++){const t=i/fps+.001;await seek(t);res=null;await p.send({image:v});
   const lm=res&&res.poseLandmarks;if(lm){const f={t,w:W,h:Hh,nose:{x:lm[0].x*W,y:lm[0].y*Hh}};for(const[s,j] of[["L",0],["R",1]]){f[s]={};for(const k in I){const q=lm[I[k][j]];f[s][k]={x:q.x*W,y:q.y*Hh,v:q.visibility??1,z:q.z??0}}}o.frames.push(f)}
   if(i%5==0){ovB.style.width=(i/total*100)+"%";$("#ovT").textContent="Bewegung wird erkannt …";$("#ovS").textContent="Bild "+i+" von "+total+" · "+o.frames.length+" mit Person";st.t=t;draw()}}
- poseCb=null;o.frames=LF.fixLegs(o.frames);v.currentTime=0;
+ poseCb=null;const cl=LF.cleanFrames(LF.fixLegs(o.frames));o.frames=cl;o.fixed=cl.fixed||0;v.currentTime=0;
 }
 /* Export */
 const views=()=>{const own=Object.keys(V).filter(v=>!V[v].demo&&V[v].res);return own.length?own:[st.view].filter(v=>V[v].res)};
 const dateTxt=()=>st.date.toLocaleDateString("de-DE");
 function summaryText(){const vs=views();if(!vs.length)return"Keine Auswertung vorhanden.";
  return["Laufschule Langefit – "+(st.mode=="run"?"Laufanalyse":"Ganganalyse"),"Athlet:in: "+(st.client||"–")+" · Datum: "+dateTxt()+" · Körpergröße: "+st.height+" cm",
-  ...vs.flatMap(v=>{const s=V[v].res.sum,R=LF.ref(st.mode,v);return["","Ansicht "+VN[v]+":",...(bv(v)=="side"?["Fußaufsatz: "+s.strike]:[]),...defs(v).filter(d=>Number.isFinite(s[d[0]])).map(([k,l,u,d])=>{const c=LF.status(s[k],R[k]);return`${l}: ${f0(s[k],d)} ${u} (Orientierung ${rng(R[k])}${c?", "+lab[c]:""})`})]}),"","Notiz: "+$("#note").value].join("\n")}
+  ...vs.flatMap(v=>{const s=V[v].res.sum,R=LF.ref(st.mode,v),si=speedInfo(v);return["","Ansicht "+VN[v]+":",...(si?["Tempo: "+f0(si.sp,1)+" km/h"+(st.mode=="run"?" (Pace "+paceTxt(si.pace)+" min/km)":"")+" · Schrittlänge: "+f0(si.step,2)+" m"]:[]),...(bv(v)=="side"?["Fußaufsatz: "+s.strike]:[]),...defs(v).filter(d=>Number.isFinite(s[d[0]])).map(([k,l,u,d])=>{const c=LF.status(s[k],R[k]);return`${l}: ${f0(s[k],d)} ${u} (Orientierung ${rng(R[k])}${c?", "+lab[c]:""})`})]}),"","Notiz: "+$("#note").value].join("\n")}
 function dlFile(name,data,type){try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);say("Datei erstellt: "+name)}catch(e){say("Herunterladen nicht möglich.",true)}}
 const fname=ext=>"Langefit-"+(st.mode=="run"?"Laufanalyse":"Ganganalyse")+"-"+((st.client||"Analyse").replace(/[^\p{L}\p{N} _-]/gu,"").trim().replace(/\s+/g,"-")||"Analyse")+"-"+st.date.toLocaleDateString("sv-SE")+"."+ext;
 $("#dl").onclick=()=>{const vs=views();if(!vs.length){say("Noch keine Auswertung.",true);return}
  const pal={band:"#f6e3df",line:"#e3e0db",mut:"#5b5d63",bg:"#ffffff",r:"#c2412d",l:"#6f7884"};
- const sec=vs.map(v=>{const s=V[v].res.sum,R=LF.ref(st.mode,v);const rows=(bv(v)=="side"?`<tr><td>Fußaufsatz</td><td class=n>${esc(s.strike)}</td><td></td><td></td></tr>`:"")+defs(v).filter(d=>Number.isFinite(s[d[0]])).map(([k,l,u,d])=>{const c=LF.status(s[k],R[k]);return`<tr><td>${l}</td><td class=n>${f0(s[k],d)} ${u}</td><td>${rng(R[k])}</td><td class="${c}">${lab[c]}</td></tr>`}).join("");
+ const sec=vs.map(v=>{const s=V[v].res.sum,R=LF.ref(st.mode,v),si=speedInfo(v);const rows=(si?`<tr><td>Tempo</td><td class=n>${f0(si.sp,1)} km/h</td><td>${st.mode=="run"?"Pace "+paceTxt(si.pace)+" min/km":""}</td><td></td></tr><tr><td>Schrittlänge</td><td class=n>${f0(si.step,2)} m</td><td>aus Tempo und Kadenz</td><td></td></tr>`:"")+(bv(v)=="side"?`<tr><td>Fußaufsatz</td><td class=n>${esc(s.strike)}</td><td></td><td></td></tr>`:"")+defs(v).filter(d=>Number.isFinite(s[d[0]])).map(([k,l,u,d])=>{const c=LF.status(s[k],R[k]);return`<tr><td>${l}</td><td class=n>${f0(s[k],d)} ${u}</td><td>${rng(R[k])}</td><td class="${c}">${lab[c]}</td></tr>`}).join("");
   const extra=bv(v)=="side"?"":`<tr><td>Knie nach innen rechts / links</td><td class=n>${f0(s.aR,1)}° / ${f0(s.aL,1)}°</td><td></td><td></td></tr><tr><td>Becken bei Stand rechts / links</td><td class=n>${f0(s.dR,1)}° / ${f0(s.dL,1)}°</td><td></td><td></td></tr>`;
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300" style="font:14px Arial,sans-serif">${kSVG(V[v].res,v,760,300,pal)}</svg>`.replace(/<text /g,'<text style="paint-order:stroke;stroke:#fff;stroke-width:4px" ');
   return`<h2>Ansicht ${VN[v]}</h2><table><tr><th>Kennwert</th><th class=n>Wert</th><th>Orientierung</th><th></th></tr>${rows}${extra}</table><h3>${bv(v)=="side"?"Kniebeugung":"Knie nach innen"} über den Schrittzyklus</h3>${svg}`}).join("");
@@ -192,12 +206,12 @@ $("#copy").onclick=async()=>{try{await navigator.clipboard.writeText(summaryText
 const R1=x=>Math.round(x*10)/10,R3=x=>Math.round(x*1000)/1000,KEYS=["sh","hip","kn","an","he","to","el","wr"];
 function packFrames(fr){return{v:1,keys:KEYS,frames:fr.map(f=>[R3(f.t),f.w,f.h,f.nose?R1(f.nose.x):null,f.nose?R1(f.nose.y):null,...["L","R"].flatMap(s=>KEYS.flatMap(k=>{const p=f[s][k];return[R1(p.x),R1(p.y),Math.round((p.v??1)*100)/100,Math.round((p.z??0)*1000)/1000]}))])}}
 function unpackFrames(d){if(!d||!Array.isArray(d.frames))return[];const K=d.keys||KEYS;return d.frames.map(a=>{const f={t:a[0],w:a[1],h:a[2]};if(a[3]!=null)f.nose={x:a[3],y:a[4]};let i=5;for(const s of["L","R"]){f[s]={};for(const k of K){f[s][k]={x:a[i],y:a[i+1],v:a[i+2],z:a[i+3]};i+=4}}return f})}
-function cleanSum(v){const s=V[v].res&&V[v].res.sum;if(!s)return null;const o={near:V[v].res.near,steps:V[v].res.steps.length};for(const k in s)o[k]=typeof s[k]=="number"?(Number.isFinite(s[k])?Math.round(s[k]*100)/100:null):s[k];return o}
+function cleanSum(v){const s=V[v].res&&V[v].res.sum;if(!s)return null;const si=speedInfo(v);const o={near:V[v].res.near,steps:V[v].res.steps.length,speed:si?si.sp:null,stepLen:si&&Number.isFinite(si.step)?Math.round(si.step*100)/100:null};for(const k in s)o[k]=typeof s[k]=="number"?(Number.isFinite(s[k])?Math.round(s[k]*100)/100:null):s[k];return o}
 window.Ana={VN,bv,f0,esc,
  demo(){for(const k in V){if(V[k].video)V[k].video.pause();Object.assign(V[k],EMPTY,{frames:LF.synth(st.mode,bv(k)),demo:true})}st.view="sideR";st.t=0;st.client="Beispiel Läuferin";st.height=178;st.date=new Date();$("#hgt").value=178;$("#note").value="";recompute()},
  open(o){for(const k in V){if(V[k].video){V[k].video.pause();if(V[k].video.src.startsWith("blob:"))URL.revokeObjectURL(V[k].video.src)}Object.assign(V[k],EMPTY,{frames:[]})}
   st.mode=o.mode||"run";st.client=o.client||"";st.height=o.height||178;st.date=o.date?new Date(o.date+"T12:00:00"):new Date();st.view="sideR";st.t=0;st.marks=[];$("#hgt").value=st.height;$("#note").value=o.note||"";setBig(false);say("");recompute()},
- async addSaved(view,{frames,videoUrl,swap,slow}){const o=V[view];Object.assign(o,EMPTY,{frames:unpackFrames(frames),swap:!!swap,slow:slow||1,saved:true,url:videoUrl||""});compute(view);renderAll();
+ async addSaved(view,{frames,videoUrl,swap,slow,speed}){const o=V[view];Object.assign(o,EMPTY,{frames:unpackFrames(frames),swap:!!swap,slow:slow||1,speed:speed||null,saved:true,url:videoUrl||""});compute(view);renderAll();
   if(videoUrl){const v=makeVideo(videoUrl,true);o.video=v;try{await waitVideo(v,30000);v.pause();v.currentTime=0}catch(e){o.video=null;say("Video „"+VN[view]+"“ konnte nicht geladen werden; das Skelett und die Werte sind trotzdem da.",true)}renderAll()}},
  firstWithData(){const k=Object.keys(V).find(k=>hasVid(V[k]));if(k&&k!=st.view)setView(k)},
  get(view){const o=V[view];return{frames:packFrames(o.frames),summary:cleanSum(view),swap:o.swap,slow:o.slow||1,height:st.height}},

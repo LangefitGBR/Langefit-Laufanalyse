@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=3">
+<link rel="stylesheet" href="css/app.css?v=5">
 </head>
 <body>
 
@@ -101,7 +101,7 @@
     <section>
       <h2>Verlauf</h2>
       <div class="trend" id="trend"></div>
-      <div class="scroll"><table class="sess"><thead><tr><th>Datum</th><th>Art</th><th>Videos</th><th>Kadenz</th><th>Knie Aufsatz R / L</th><th>Knie innen R / L</th><th>Becken R / L</th></tr></thead><tbody id="sessRows"></tbody></table></div>
+      <div class="scroll"><table class="sess"><thead><tr><th>Datum</th><th>Art</th><th>Videos</th><th>Tempo</th><th>Kadenz</th><th>Schrittlänge</th><th>Knie Aufsatz R / L</th><th>Knie innen R / L</th><th>Becken R / L</th></tr></thead><tbody id="sessRows"></tbody></table></div>
       <p class="muted small" id="sessEmpty" hidden>Noch keine Termine. Oben „Neuer Termin“ antippen.</p>
     </section>
   </div>
@@ -136,11 +136,13 @@
     <aside class="panel" aria-label="Kennwerte">
       <div class="who">
         <label class="fld" style="margin:0"><span>Körpergröße (cm)</span><input id="hgt" type="number" min="100" max="230" value="178" inputmode="numeric"></label>
+        <label class="fld" style="margin:0"><span>Tempo dieser Ansicht (km/h)</span><input id="spd" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 10,5"></label>
         <label class="fld" style="margin:0"><span>Aufnahme dieser Ansicht</span><select id="slow"><option value="1">Normal (30–60 fps)</option><option value="4">Zeitlupe 120 fps</option><option value="8">Zeitlupe 240 fps</option></select></label>
+        <label class="fld" style="margin:0"><span>Erkennung</span><select id="acc"><option value="1">Standard (schneller)</option><option value="2">Hohe Genauigkeit (2–3× langsamer)</option></select></label>
       </div>
       <div id="metrics"></div>
       <p class="small muted" style="margin:10px 0 0">Orientierungswerte für Freizeitsportler:innen; sie hängen von Tempo, Körpergröße und Untergrund ab.</p>
-      <div class="ctl"><button class="btn danger" id="delView" hidden>Video dieser Ansicht löschen</button></div>
+      <div class="ctl"><button class="btn" id="rerun" hidden>Neu auswerten</button><button class="btn danger" id="delView" hidden>Video dieser Ansicht löschen</button></div>
     </aside>
   </div>
 </main>
@@ -202,11 +204,11 @@
   <div class="wrap small muted">Laufschule Langefit · Videos und Messwerte liegen in der Datenbank der Laufschule (Supabase, EU-Rechenzentrum) und sind nur für angemeldete Teammitglieder sichtbar.</div>
 </footer>
 
-<script src="config.js?v=3"></script>
-<script src="lib/supabase.js?v=3"></script>
+<script src="config.js?v=5"></script>
+<script src="lib/supabase.js?v=5"></script>
 <script src="mp/pose.js"></script>
-<script src="js/core.js?v=3"></script>
-<script src="js/analysis.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+<script src="js/core.js?v=5"></script>
+<script src="js/analysis.js?v=5"></script>
+<script src="js/app.js?v=5"></script>
 </body>
 </html>

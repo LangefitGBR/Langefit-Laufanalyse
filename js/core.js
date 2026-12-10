@@ -103,6 +103,16 @@ function fixLegs(fr){const K=["hip","kn","an","he","to"],out=[];for(const f of f
   if(sw<keep*.5){const L={...f.L},R={...f.R};for(const k of K){L[k]=f.R[k];R[k]=f.L[k]}out.push({...f,L,R});continue}}
  out.push(f)}return out}
 const status=(v,r)=>!r||!Number.isFinite(v)||(r[0]==null&&r[1]==null)?"":r[0]!=null&&v<r[0]?"lo":r[1]!=null&&v>r[1]?"hi":"ok";
-return{synth,analyze,ref,status,ang3,nearLeg,fixLegs};
+function cleanFrames(fr){const n=fr.length;if(n<7)return fr;const K=["sh","hip","kn","an","he","to","el","wr"];
+ const leg=med(fr.map(f=>(dist(f.L.hip,f.L.kn)+dist(f.L.kn,f.L.an)+dist(f.R.hip,f.R.kn)+dist(f.R.kn,f.R.an))/2))||100,lim=.15*leg;
+ const out=fr.map(f=>({...f,L:{...f.L},R:{...f.R}}));let fixed=0;
+ for(const s of["L","R"])for(const k of K){if(!fr[0][s][k])continue;let xs=fr.map(f=>f[s][k].x),ys=fr.map(f=>f[s][k].y);const bad=new Array(n).fill(false);
+  for(let pass=0;pass<2;pass++){for(let i=1;i<n-1;i++){if(bad[i])continue;let p=i-1;while(p>0&&bad[p])p--;let q=i+1;while(q<n-1&&bad[q])q++;const u=(i-p)/(q-p);
+    if(Math.hypot(xs[i]-(xs[p]+(xs[q]-xs[p])*u),ys[i]-(ys[p]+(ys[q]-ys[p])*u))>lim)bad[i]=true}
+   const fix=a=>a.map((v,i)=>{if(!bad[i])return v;let p=i-1;while(p>=0&&bad[p])p--;let q=i+1;while(q<n&&bad[q])q++;return p<0?a[q]:q>=n?a[p]:a[p]+(a[q]-a[p])*(i-p)/(q-p)});xs=fix(xs);ys=fix(ys)}
+  const sg=a=>a.map((v,i)=>i<2||i>n-3?v:(-3*a[i-2]+12*a[i-1]+17*a[i]+12*a[i+1]-3*a[i+2])/35),sx=sg(xs),sy=sg(ys);
+  out.forEach((f,i)=>{const o=fr[i][s][k];if(bad[i])fixed++;f[s][k]={...o,x:sx[i],y:sy[i],v:bad[i]?Math.min(o.v??1,.3):o.v}})}
+ out.fixed=fixed;return out}
+return{synth,analyze,ref,status,ang3,nearLeg,fixLegs,cleanFrames};
 })();
 if(typeof module!=="undefined")module.exports=LF;

@@ -59,11 +59,11 @@ async function routeClient(id){show("scrClient","actClient");crumbs([{t:"Kund:in
 function fillClient(){$("#clName").value=cur.name||"";$("#clHeight").value=cur.height_cm||"";$("#clBirth").value=cur.birth_year||"";$("#clNotes").value=cur.notes||""}
 function renderSessions(ses){
  const tags={sideR:"SR",sideL:"SL",front:"V",back:"H"};
- $("#sessRows").innerHTML=ses.map(s=>{const sR=sumOf(s,"sideR"),sL=sumOf(s,"sideL"),fr=frontOf(s),cad=avg((s.analyses||[]).map(a=>a.summary&&a.summary.cad));
+ $("#sessRows").innerHTML=ses.map(s=>{const sR=sumOf(s,"sideR"),sL=sumOf(s,"sideL"),fr=frontOf(s),cad=avg((s.analyses||[]).map(a=>a.summary&&a.summary.cad)),spd=avg((s.analyses||[]).map(a=>a.summary&&a.summary.speed)),sl=avg((s.analyses||[]).map(a=>a.summary&&a.summary.stepLen));
   const dg=(v,d)=>Number.isFinite(v)?f0(v,d)+"°":"–";
-  return`<tr><td><a href="#termin/${s.id}">${dDE(s.session_date)}</a></td><td>${s.mode=="walk"?"Gehen":"Laufen"}</td><td>${(s.analyses||[]).map(a=>`<span class="tag" title="${esc(VN[a.view]||a.view)}">${tags[a.view]||"?"}</span>`).join("")||"–"}</td><td>${f0(cad)}</td><td>${dg(sR&&sR.kIC)} / ${dg(sL&&sL.kIC)}</td><td>${dg(fr&&fr.aR,1)} / ${dg(fr&&fr.aL,1)}</td><td>${dg(fr&&fr.dR,1)} / ${dg(fr&&fr.dL,1)}</td></tr>`}).join("");
+  return`<tr><td><a href="#termin/${s.id}">${dDE(s.session_date)}</a></td><td>${s.mode=="walk"?"Gehen":"Laufen"}</td><td>${(s.analyses||[]).map(a=>`<span class="tag" title="${esc(VN[a.view]||a.view)}">${tags[a.view]||"?"}</span>`).join("")||"–"}</td><td>${Number.isFinite(spd)?f0(spd,1)+" km/h":"–"}</td><td>${f0(cad)}</td><td>${Number.isFinite(sl)?f0(sl,2)+" m":"–"}</td><td>${dg(sR&&sR.kIC)} / ${dg(sL&&sL.kIC)}</td><td>${dg(fr&&fr.aR,1)} / ${dg(fr&&fr.aL,1)}</td><td>${dg(fr&&fr.dR,1)} / ${dg(fr&&fr.dL,1)}</td></tr>`}).join("");
  $("#sessEmpty").hidden=!!ses.length;$("#sessEmpty").textContent="Noch keine Termine. Oben „Neuer Termin“ antippen.";
- const chrono=ses.slice().reverse(),M=[["Kadenz","Schritte/min",s=>avg((s.analyses||[]).map(a=>a.summary&&a.summary.cad)),0],["Knie beim Aufsatz","°",s=>avg([sumOf(s,"sideR"),sumOf(s,"sideL")].map(x=>x&&x.kIC)),0],["Knie nach innen (max. Seite)","°",s=>{const f=frontOf(s);return f?Math.max(f.aR??-99,f.aL??-99):NaN},1],["Beckenabsenkung (max. Seite)","°",s=>{const f=frontOf(s);return f?Math.max(f.dR??-99,f.dL??-99):NaN},1]];
+ const chrono=ses.slice().reverse(),M=[["Kadenz","Schritte/min",s=>avg((s.analyses||[]).map(a=>a.summary&&a.summary.cad)),0],["Schrittlänge","m",s=>avg((s.analyses||[]).map(a=>a.summary&&a.summary.stepLen)),2],["Knie beim Aufsatz","°",s=>avg([sumOf(s,"sideR"),sumOf(s,"sideL")].map(x=>x&&x.kIC)),0],["Knie nach innen (max. Seite)","°",s=>{const f=frontOf(s);return f?Math.max(f.aR??-99,f.aL??-99):NaN},1],["Beckenabsenkung (max. Seite)","°",s=>{const f=frontOf(s);return f?Math.max(f.dR??-99,f.dL??-99):NaN},1]];
  $("#trend").innerHTML=M.map(([t,u,fn,d])=>{const pts=chrono.map(s=>[s.session_date,fn(s)]).filter(p=>Number.isFinite(p[1])&&p[1]>-90);if(!pts.length)return"";const last=pts.at(-1)[1],prev=pts.length>1?pts.at(-2)[1]:NaN;
   let spark="";if(pts.length>1){const ys=pts.map(p=>p[1]),lo=Math.min(...ys),hi=Math.max(...ys),rg=hi-lo||1;spark=`<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--tar)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${pts.map((p,i)=>(i/(pts.length-1)*100).toFixed(1)+","+(38-(p[1]-lo)/rg*34).toFixed(1)).join(" ")}"/></svg>`}
   return`<div><span class="small muted">${t}</span><b>${f0(last,d)} ${u}</b><span class="small muted">${Number.isFinite(prev)?(last-prev>=0?"+":"")+f0(last-prev,d)+" seit "+dDE(pts.at(-2)[0]):pts.length+" Messung"}</span>${spark}</div>`}).join("")}
@@ -82,14 +82,14 @@ async function routeNew(clientId,mode){show("scrSession","actSession");saveState
   ctx={id:null,client:c,mode:mode=="walk"?"walk":"run",date:today(),note:"",rows:{}};sessionHeader();
   A.open({mode:ctx.mode,client:c.name,height:c.height_cm||178,date:ctx.date,note:""});saveState(c.height_cm?"":"Tipp: Körpergröße eintragen, sonst werden 178 cm angenommen.")}catch(e){fail(e,"Termin konnte nicht vorbereitet werden")}}
 async function routeSession(id){show("scrSession","actSession");saveState("Wird geladen …");
- try{const s=await q(sb.from("sessions").select("id,session_date,mode,note,client_id,clients(id,name,height_cm),analyses(id,view,swap,slow,height_cm,video_path,frames_path)").eq("id",id).single());
+ try{const s=await q(sb.from("sessions").select("id,session_date,mode,note,client_id,clients(id,name,height_cm),analyses(id,view,swap,slow,height_cm,summary,video_path,frames_path)").eq("id",id).single());
   ctx={id:s.id,client:s.clients,mode:s.mode,date:s.session_date,note:s.note||"",rows:{}};sessionHeader();
   A.open({mode:s.mode,client:s.clients.name,height:s.clients.height_cm||178,date:s.session_date,note:s.note||""});
   const as=s.analyses||[];for(const a of as)ctx.rows[a.view]=a;
   await Promise.all(as.map(async a=>{let frames=null,url="";
    if(a.frames_path){const{data,error}=await sb.storage.from(BUCKET).download(a.frames_path);if(!error&&data)frames=JSON.parse(await data.text())}
    if(a.video_path){const{data}=await sb.storage.from(BUCKET).createSignedUrl(a.video_path,4*3600);url=data&&data.signedUrl||""}
-   await A.addSaved(a.view,{frames,videoUrl:url,swap:a.swap,slow:a.slow})}));
+   await A.addSaved(a.view,{frames,videoUrl:url,swap:a.swap,slow:a.slow,speed:a.summary&&a.summary.speed})}));
   A.firstWithData();saveState(as.length?"Geladen ✓":"","ok")}catch(e){fail(e,"Termin konnte nicht geladen werden")}}
 async function ensureSession(){if(ctx.id)return ctx.id;const s=await q(sb.from("sessions").insert({client_id:ctx.client.id,session_date:ctx.date,mode:ctx.mode,note:$("#note").value||null}).select("id").single());
  ctx.id=s.id;history.replaceState(null,"","#termin/"+s.id);return s.id}
@@ -98,7 +98,7 @@ async function saveView(view,file){if(DEMO){saveState("Demo-Modus: nicht gespeic
  pending++;try{const sid=await ensureSession(),d=A.get(view),old=ctx.rows[view],stamp=Date.now(),base=ctx.client.id+"/"+sid+"/"+view+"-"+stamp;
   saveState("Bewegungsdaten werden gespeichert …");
   const fp=base+".json";const r1=await sb.storage.from(BUCKET).upload(fp,new Blob([JSON.stringify(d.frames)],{type:"application/json"}),{upsert:true,contentType:"application/json"});if(r1.error)throw r1.error;
-  let vp=null,big=file&&file.size>MAXMB*1048576;
+  let vp=file?null:(old&&old.video_path)||null,big=file&&file.size>MAXMB*1048576;
   if(file&&!big){saveState("Video wird hochgeladen ("+f0(file.size/1048576,0)+" MB) …");const r2=await sb.storage.from(BUCKET).upload(base+"."+extOf(file),file,{upsert:true,contentType:file.type||"video/mp4"});if(r2.error)throw r2.error;vp=base+"."+extOf(file)}
   const row=await q(sb.from("analyses").upsert({session_id:sid,view,height_cm:d.height,slow:d.slow,swap:d.swap,summary:d.summary,video_path:vp,frames_path:fp},{onConflict:"session_id,view"}).select().single());
   ctx.rows[view]=row;A.setSavedFlag(view);
