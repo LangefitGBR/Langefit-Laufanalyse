@@ -6,7 +6,7 @@ const BUCKET="analysen",MAXMB=CFG.maxVideoMB||50;
 const needPw=/type=(invite|recovery)/.test(location.hash);
 const sb=DEMO?null:supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,team=false,teamErr="",ctx=null,clients=[],pending=0,inited=false;
-const SCR=["scrLogin","scrClients","scrClient","scrSession"],ACT=["actClients","actClient","actSession"];
+const SCR=["scrLogin","scrClients","scrClient","scrSession","scrCompare"],ACT=["actClients","actClient","actSession"];
 function show(scr,act){for(const s of SCR)$("#"+s).hidden=s!=scr;for(const a of ACT)$("#"+a).hidden=a!=act;window.scrollTo(0,0)}
 function crumbs(parts){const c=$("#crumbs");c.textContent="";parts.forEach((p,i)=>{if(i)c.append(" / ");if(p.href){const a=document.createElement("a");a.className="crumb";a.href=p.href;a.textContent=p.t;c.append(a)}else c.append(p.t)})}
 function saveState(t,cls){const e=$("#saveState");e.textContent=t||"";e.className="save "+(cls||"")}
@@ -47,11 +47,14 @@ async function routeClients(){show("scrClients","actClients");crumbs([{t:"Laufsc
 $("#newClientBtn").onclick=()=>{location.hash="#kunde/neu"};
 
 /* ---------- Profil ---------- */
-let cur=null;
+let cur=null,cmpSel=[];
+function cmpUpdate(){const n=cmpSel.length;$("#cmpGo").disabled=n!=2;$("#cmpHint").textContent=n==2?"":n==1?"Noch einen Termin anhaken":"Zwei Termine anhaken"}
+$("#sessRows").addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.cmp;if(!id)return;cmpSel=cmpSel.filter(x=>x!=id);if(e.target.checked){cmpSel.push(id);if(cmpSel.length>2){const drop=cmpSel.shift();const box=$('#sessRows input[data-cmp="'+drop+'"]');if(box)box.checked=false}}cmpUpdate()});
+$("#cmpGo").onclick=()=>{if(cmpSel.length!=2||!cur||!cur.sessions)return;const ss=cmpSel.map(id=>cur.sessions.find(s=>s.id==id)).filter(Boolean).sort((a,b)=>a.session_date<b.session_date?-1:a.session_date>b.session_date?1:(a.created_at<b.created_at?-1:1));if(ss.length==2)location.hash="#vergleich/"+ss[0].id+"/"+ss[1].id};
 const avg=a=>{a=a.filter(Number.isFinite);return a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN};
 function sumOf(s,v){const a=(s.analyses||[]).find(x=>x.view==v);return a&&a.summary||null}
 function frontOf(s){return sumOf(s,"back")||sumOf(s,"front")}
-async function routeClient(id){show("scrClient","actClient");crumbs([{t:"Kund:innen",href:"#kunden"}]);saveState("");
+async function routeClient(id){show("scrClient","actClient");cmpSel=[];cmpUpdate();crumbs([{t:"Kund:innen",href:"#kunden"}]);saveState("");
  if(id=="neu"){cur={id:null,name:"",height_cm:null,birth_year:null,notes:""};fillClient();$("#title").textContent="Neue Person";$("#actClient").hidden=true;$("#clDelete").hidden=true;$("#trend").innerHTML="";$("#sessRows").innerHTML="";$("#sessEmpty").hidden=false;$("#sessEmpty").textContent="Erst speichern, dann können Termine angelegt werden.";$("#clName").focus();return}
  try{cur=await q(sb.from("clients").select("*").eq("id",id).single());fillClient();$("#title").textContent=cur.name;$("#clDelete").hidden=false;
   const ses=await q(sb.from("sessions").select("id,session_date,mode,note,created_at,analyses(view,summary,video_path,frames_path)").eq("client_id",id).order("session_date",{ascending:false}).order("created_at",{ascending:false}));
@@ -61,7 +64,7 @@ function renderSessions(ses){
  const tags={sideR:"SR",sideL:"SL",front:"V",back:"H"};
  $("#sessRows").innerHTML=ses.map(s=>{const sR=sumOf(s,"sideR"),sL=sumOf(s,"sideL"),fr=frontOf(s),cad=avg((s.analyses||[]).map(a=>a.summary&&a.summary.cad)),spd=avg((s.analyses||[]).map(a=>a.summary&&a.summary.speed)),sl=avg((s.analyses||[]).map(a=>a.summary&&a.summary.stepLen));
   const dg=(v,d)=>Number.isFinite(v)?f0(v,d)+"°":"–";
-  return`<tr><td><a href="#termin/${s.id}">${dDE(s.session_date)}</a></td><td>${s.mode=="walk"?"Gehen":"Laufen"}</td><td>${(s.analyses||[]).map(a=>`<span class="tag" title="${esc(VN[a.view]||a.view)}">${tags[a.view]||"?"}</span>`).join("")||"–"}</td><td>${Number.isFinite(spd)?f0(spd,1)+" km/h":"–"}</td><td>${f0(cad)}</td><td>${Number.isFinite(sl)?f0(sl,2)+" m":"–"}</td><td>${dg(sR&&sR.kIC)} / ${dg(sL&&sL.kIC)}</td><td>${dg(fr&&fr.aR,1)} / ${dg(fr&&fr.aL,1)}</td><td>${dg(fr&&fr.dR,1)} / ${dg(fr&&fr.dL,1)}</td></tr>`}).join("");
+  return`<tr><td><input type="checkbox" data-cmp="${s.id}" aria-label="Termin ${dDE(s.session_date)} zum Vergleich auswählen" ${cmpSel.includes(s.id)?"checked":""}></td><td><a href="#termin/${s.id}">${dDE(s.session_date)}</a></td><td>${s.mode=="walk"?"Gehen":"Laufen"}</td><td>${(s.analyses||[]).map(a=>`<span class="tag" title="${esc(VN[a.view]||a.view)}">${tags[a.view]||"?"}</span>`).join("")||"–"}</td><td>${Number.isFinite(spd)?f0(spd,1)+" km/h":"–"}</td><td>${f0(cad)}</td><td>${Number.isFinite(sl)?f0(sl,2)+" m":"–"}</td><td>${dg(sR&&sR.kIC)} / ${dg(sL&&sL.kIC)}</td><td>${dg(fr&&fr.aR,1)} / ${dg(fr&&fr.aL,1)}</td><td>${dg(fr&&fr.dR,1)} / ${dg(fr&&fr.dL,1)}</td></tr>`}).join("");
  $("#sessEmpty").hidden=!!ses.length;$("#sessEmpty").textContent="Noch keine Termine. Oben „Neuer Termin“ antippen.";
  const chrono=ses.slice().reverse(),M=[["Kadenz","Schritte/min",s=>avg((s.analyses||[]).map(a=>a.summary&&a.summary.cad)),0],["Schrittlänge","m",s=>avg((s.analyses||[]).map(a=>a.summary&&a.summary.stepLen)),2],["Knie beim Aufsatz","°",s=>avg([sumOf(s,"sideR"),sumOf(s,"sideL")].map(x=>x&&x.kIC)),0],["Knie nach innen (max. Seite)","°",s=>{const f=frontOf(s);return f?Math.max(f.aR??-99,f.aL??-99):NaN},1],["Beckenabsenkung (max. Seite)","°",s=>{const f=frontOf(s);return f?Math.max(f.dR??-99,f.dL??-99):NaN},1]];
  $("#trend").innerHTML=M.map(([t,u,fn,d])=>{const pts=chrono.map(s=>[s.session_date,fn(s)]).filter(p=>Number.isFinite(p[1])&&p[1]>-90);if(!pts.length)return"";const last=pts.at(-1)[1],prev=pts.length>1?pts.at(-2)[1]:NaN;
@@ -82,9 +85,9 @@ async function routeNew(clientId,mode){show("scrSession","actSession");saveState
   ctx={id:null,client:c,mode:mode=="walk"?"walk":"run",date:today(),note:"",rows:{}};sessionHeader();
   A.open({mode:ctx.mode,client:c.name,height:c.height_cm||178,date:ctx.date,note:""});saveState(c.height_cm?"":"Tipp: Körpergröße eintragen, sonst werden 178 cm angenommen.")}catch(e){fail(e,"Termin konnte nicht vorbereitet werden")}}
 async function routeSession(id){show("scrSession","actSession");saveState("Wird geladen …");
- try{const s=await q(sb.from("sessions").select("id,session_date,mode,note,client_id,clients(id,name,height_cm),analyses(id,view,swap,slow,height_cm,summary,video_path,frames_path)").eq("id",id).single());
+ try{const s=await q(sb.from("sessions").select("*,clients(id,name,height_cm),analyses(id,view,swap,slow,height_cm,summary,video_path,frames_path)").eq("id",id).single());
   ctx={id:s.id,client:s.clients,mode:s.mode,date:s.session_date,note:s.note||"",rows:{}};sessionHeader();
-  A.open({mode:s.mode,client:s.clients.name,height:s.clients.height_cm||178,date:s.session_date,note:s.note||""});
+  ctx.plan=s.plan||null;A.open({mode:s.mode,client:s.clients.name,height:s.clients.height_cm||178,date:s.session_date,note:s.note||"",plan:s.plan||null});
   const as=s.analyses||[];for(const a of as)ctx.rows[a.view]=a;
   await Promise.all(as.map(async a=>{let frames=null,url="";
    if(a.frames_path){const{data,error}=await sb.storage.from(BUCKET).download(a.frames_path);if(!error&&data)frames=JSON.parse(await data.text())}
@@ -92,7 +95,8 @@ async function routeSession(id){show("scrSession","actSession");saveState("Wird 
    await A.addSaved(a.view,{frames,videoUrl:url,swap:a.swap,slow:a.slow,speed:a.summary&&a.summary.speed})}));
   A.firstWithData();saveState(as.length?"Geladen ✓":"","ok")}catch(e){fail(e,"Termin konnte nicht geladen werden")}}
 async function ensureSession(){if(ctx.id)return ctx.id;const s=await q(sb.from("sessions").insert({client_id:ctx.client.id,session_date:ctx.date,mode:ctx.mode,note:$("#note").value||null}).select("id").single());
- ctx.id=s.id;history.replaceState(null,"","#termin/"+s.id);return s.id}
+ ctx.id=s.id;history.replaceState(null,"","#termin/"+s.id);if(ctx.plan)savePlan(ctx.plan);return s.id}
+async function savePlan(p){ctx.plan=p;if(DEMO||!ctx.id)return;pending++;try{const{error}=await sb.from("sessions").update({plan:p}).eq("id",ctx.id);if(error){if(/plan/.test(error.message||""))saveState("Übungsauswahl nicht gespeichert: In Supabase fehlt noch die Spalte „plan“ (SQL-Zeile ausführen).","bad");else throw error}else saveState("Übungen gespeichert ✓","ok")}catch(e){fail(e,"Übungen nicht gespeichert")}finally{pending--}}
 const extOf=f=>{const m=(f.name||"").match(/\.([a-z0-9]{2,5})$/i);return m?m[1].toLowerCase():(f.type&&f.type.includes("quicktime")?"mov":"mp4")};
 async function saveView(view,file){if(DEMO){saveState("Demo-Modus: nicht gespeichert");return}
  pending++;try{const sid=await ensureSession(),d=A.get(view),old=ctx.rows[view],stamp=Date.now(),base=ctx.client.id+"/"+sid+"/"+view+"-"+stamp;
@@ -115,7 +119,22 @@ window.AnaHooks={
  onMode:m=>{if(!ctx)return;ctx.mode=m;sessionHeader();if(DEMO||!ctx.id)return;later("mode",async()=>{try{await q(sb.from("sessions").update({mode:m}).eq("id",ctx.id));for(const v in ctx.rows)await updateRow(v)}catch(e){fail(e,"Nicht gespeichert")}})},
  onNote:t=>{if(!ctx||DEMO||!ctx.id)return;saveState("…");later("note",async()=>{pending++;try{await q(sb.from("sessions").update({note:t||null}).eq("id",ctx.id));saveState("Notiz gespeichert ✓","ok")}catch(e){fail(e,"Notiz nicht gespeichert")}finally{pending--}},900)},
  onDelete:async v=>{const row=ctx&&ctx.rows[v];if(!row||DEMO)return;pending++;try{await q(sb.from("analyses").delete().eq("id",row.id));const p=[row.video_path,row.frames_path].filter(Boolean);if(p.length)await sb.storage.from(BUCKET).remove(p);delete ctx.rows[v];saveState("Gelöscht","ok")}catch(e){fail(e,"Löschen fehlgeschlagen")}finally{pending--}},
- confirm:(msg,cb)=>ask("Löschen?",msg,"Löschen",cb)};
+ confirm:(msg,cb)=>ask("Löschen?",msg,"Löschen",cb),
+ onPlan:p=>{if(!ctx)return;ctx.plan=p;later("plan",()=>savePlan(p),700)}};
+
+/* ---------- Vorher-nachher ---------- */
+async function loadSessionData(id){const s=await q(sb.from("sessions").select("*,clients(id,name,height_cm),analyses(id,view,swap,slow,height_cm,summary,video_path,frames_path)").eq("id",id).single());
+ const views={};await Promise.all((s.analyses||[]).map(async a=>{let frames=null,url="";
+  if(a.frames_path){const{data,error}=await sb.storage.from(BUCKET).download(a.frames_path);if(!error&&data)frames=A.unpack(JSON.parse(await data.text()))}
+  if(a.video_path){const{data}=await sb.storage.from(BUCKET).createSignedUrl(a.video_path,4*3600);url=data&&data.signedUrl||""}
+  if(frames)views[a.view]={frames,url,swap:a.swap,slow:a.slow,speed:a.summary&&a.summary.speed,height:a.height_cm||s.clients.height_cm||178}}));
+ return{s,views}}
+async function routeCompare(a,b){show("scrCompare");saveState("Termine werden geladen …");
+ try{const[A1,B1]=await Promise.all([loadSessionData(a),loadSessionData(b)]);const c=A1.s.clients;
+  crumbs([{t:"Kund:innen",href:"#kunden"},{t:c.name,href:"#kunde/"+c.id}]);$("#title").textContent="Vorher-nachher-Vergleich";
+  if(A1.s.mode!=B1.s.mode)saveState("Hinweis: Ein Termin ist Laufen, der andere Gehen.","bad");else saveState("");
+  Cmp.open({client:c.name,mode:B1.s.mode,A:{date:A1.s.session_date,note:A1.s.note,plan:A1.s.plan,views:A1.views},B:{date:B1.s.session_date,note:B1.s.note,plan:B1.s.plan,views:B1.views}})}
+ catch(e){fail(e,"Vergleich konnte nicht geladen werden")}}
 window.addEventListener("beforeunload",e=>{if(pending||A.busy()){e.preventDefault();e.returnValue=""}});
 
 /* ---------- Navigation ---------- */
@@ -124,10 +143,12 @@ async function route(){
  if(!user||needPwNow){showLogin();return}
  if(!team){showLogin(teamErr?"Angemeldet als "+user.email+", aber die Teamliste konnte nicht gelesen werden ("+teamErr+"). Bitte die Datenbank-Freigaben prüfen (supabase/schema.sql, Abschnitt 5b).":"Du bist als "+user.email+" angemeldet, aber noch nicht für das Team freigeschaltet. Bitte die Inhaberin bzw. den Inhaber, deine E-Mail-Adresse in der Teamliste einzutragen.");$("#whoAm").hidden=false;return}
  if(A.busy()){saveState("Bitte warten, bis die Erkennung fertig ist.","bad");return}
+ if(!location.hash.startsWith("#vergleich/"))Cmp.close();
  const h=decodeURIComponent(location.hash.slice(1)),[a,b,c]=h.split("/");
  if(a=="kunde"&&b)return routeClient(b);
  if(a=="termin"&&b)return routeSession(b);
  if(a=="neu"&&b)return routeNew(b,c);
+ if(a=="vergleich"&&b&&c)return routeCompare(b,c);
  return routeClients()}
 window.addEventListener("hashchange",route);
 function start(){if(DEMO){$("#demoBanner").hidden=false;A.demo();route()}}

@@ -31,7 +31,7 @@ function renderAll(){
  renderTabs();const r=vw().res,R=LF.ref(st.mode,st.view),side=isSide();
  $("#stHead").innerHTML=(side?["#","Seite","Zeit (s)","Kontakt (ms)","Knie bei Aufsatz","Knie max. Stütz","Unterschenkel","Fuß vor Hüfte (cm)","Fußaufsatz"]:["#","Seite","Zeit (s)","Kontakt (ms)","Knie nach innen","Becken Gegenseite","Rumpf seitlich","Fuß zur Mitte (cm)"]).map(h=>`<th>${h}</th>`).join("");
  $("#kTitle").textContent=side?"Kniebeugung über den Schrittzyklus":"Knie nach innen über den Schrittzyklus";
- if(!r){$("#metrics").innerHTML=hasVid(vw())||vw().demo?'<p class="muted">Zu wenige erkannte Bilder für eine Auswertung. Bitte ein längeres Video mit ganzem Körper laden.</p>':'<p class="muted">Noch kein Video für „'+VN[st.view]+'“. Oben „Video aufnehmen“ oder „Video wählen“ antippen.</p>';$("#tl").innerHTML="";$("#sym").innerHTML="";$("#steps tbody").innerHTML="";drawK();return}
+ if(!r){window.Plan&&Plan.render();$("#metrics").innerHTML=hasVid(vw())||vw().demo?'<p class="muted">Zu wenige erkannte Bilder für eine Auswertung. Bitte ein längeres Video mit ganzem Körper laden.</p>':'<p class="muted">Noch kein Video für „'+VN[st.view]+'“. Oben „Video aufnehmen“ oder „Video wählen“ antippen.</p>';$("#tl").innerHTML="";$("#sym").innerHTML="";$("#steps tbody").innerHTML="";drawK();return}
  const s=r.sum;
  $("#metrics").innerHTML=(side&&r.near?`<p class="small muted" style="margin:0 0 8px">Ausgewertet: ${r.near=="R"?"rechtes":"linkes"} Bein (zur Kamera). Das verdeckte Bein wird hier nicht gewertet.</p>`:"")+(side?`<div class="mt"><span class="l">Fußaufsatz</span><span class="v" style="font-size:24px">${esc(s.strike)}</span></div>`:"")+speedRows(st.view)+defs(st.view).map(([k,l,u,d])=>{const v=s[k],c=LF.status(v,R[k]);return`<div class="mt"><span class="l">${l}</span><span class="v">${f0(v,d)}<small>${u}</small></span><span class="r">Orientierung: ${rng(R[k])}</span><span class="chip ${c}">${lab[c]}</span></div>`}).join("");
  const T=s.dur,t0=s.t0;
@@ -39,6 +39,7 @@ function renderAll(){
  const pair=(t,a,b,u,k)=>{const ra=R[k],ca=LF.status(a,ra),cb=LF.status(b,ra);return`<div><span class="small muted">${t}</span><b>${f0(a)}${u} / ${f0(b)}${u}</b>${ca=="hi"||cb=="hi"?`<span class="chip hi" style="text-align:left;display:block">${ca=="hi"&&cb=="hi"?"Beidseitig erhöht":ca=="hi"?"Rechts erhöht":"Links erhöht"}</span>`:""}</div>`};
  const sR=V.sideR.res&&!V.sideR.demo?V.sideR.res.sum:null,sL=V.sideL.res&&!V.sideL.demo?V.sideL.res.sum:null;
  $("#sym").innerHTML=side?(sR&&sL?`<div><span class="small muted">Kontakt R / L</span><b>${f0(sR.ct)} / ${f0(sL.ct)} ms</b></div>`+pair("Knie Aufsatz R / L",sR.kIC,sL.kIC,"°","kIC")+pair("Knie max. Stütz R / L",sR.kSt,sL.kSt,"°","kSt"):`<div style="grid-column:1/-1"><span class="small muted">Seitenvergleich</span><p class="small" style="margin:4px 0 0">Für rechts gegen links auch „${st.view=="sideR"?"Seite links":"Seite rechts"}“ aufnehmen; dann stehen hier beide Beine nebeneinander.</p></div>`):`<div><span class="small muted">Kontakt R / L</span><b>${f0(s.ctR)} / ${f0(s.ctL)} ms</b></div>`+pair("Knie nach innen R / L",s.aR,s.aL,"°","fppa")+pair("Becken bei Stand R / L",s.dR,s.dL,"°","drop");
+ window.Plan&&Plan.render();
  $("#steps tbody").innerHTML=r.steps.map((x,i)=>`<tr><td>${i+1}</td><td>${x.side=="R"?"Rechts":"Links"}</td><td>${f0(x.t,2)}</td><td>${f0(x.ct)}</td>`+(side?`<td>${f0(x.kIC)}°</td><td>${f0(x.kSt)}°</td><td>${f0(x.shank,1)}°</td><td>${f0(x.over)}</td><td>${x.strike}</td>`:`<td>${f0(x.fppa,1)}°</td><td>${f0(x.drop,1)}°</td><td>${f0(x.lean,1)}°</td><td>${f0(x.lat)}</td>`)+`</tr>`).join("");
  drawK();
 }
@@ -202,15 +203,36 @@ $("#csv").onclick=()=>{const r=vw().res;if(!r){say("Noch keine Auswertung.",true
  const csv=[head+";Kontakt_R;Kontakt_L",...r.ser.map((x,i)=>(side?[x.t,x.R.knee,x.L.knee,x.R.thigh,x.L.thigh,x.trunk]:[x.t,x.R.fppa,x.L.fppa,x.tilt,x.R.lat,x.L.lat]).map(n).join(";")+";"+["R","L"].map(sd=>r.segs[sd].some(([a,b])=>a<=i&&i<=b)?1:0).join(";"))].join("\n");
  dlFile(fname("csv").replace(".csv","-"+VN[st.view].replace(" ","-")+".csv"),"﻿"+csv,"text/csv")};
 $("#copy").onclick=async()=>{try{await navigator.clipboard.writeText(summaryText());say("Zusammenfassung kopiert.")}catch{say("Kopieren wurde vom Browser blockiert.",true)}};
+/* Standbild für den Kundenbericht: Video-Bild im Schlüsselmoment mit Skelett */
+let keySide="R";
+function keyIndex(view){const r=V[view].res;if(!r)return 0;if(bv(view)=="side"){const s=r.steps.find(x=>Number.isFinite(x.ct))||r.steps[0];return s?s.i:0}
+ let best=-1e9,idx=0;for(const sd of["L","R"])for(const[a,b]of r.segs[sd])for(let i=a;i<=b;i++){const v=r.ser[i][sd].fppa;if(v>best){best=v;idx=i;keySide=sd}}return idx}
+async function snapshot(view){const o=V[view],r=o.res;if(!r||!o.frames.length)return null;const i=keyIndex(view),raw=o.frames[Math.min(i,o.frames.length-1)],f=o.eswap?{...raw,L:raw.R,R:raw.L}:raw;
+ const side=bv(view)=="side",near=side&&r.near?r.near:null,k=r.ser[i];
+ const sc=Math.min(1,820/Math.max(f.w,f.h)),W=Math.round(f.w*sc),Hh=Math.round(f.h*sc),c=document.createElement("canvas");c.width=W;c.height=Hh;const g=c.getContext("2d");
+ const labels=side?[{at:f[near||"R"].kn,t:f0(k[near||"R"].knee)+"°",dx:12,dy:-8}]:[keySide].map(sd=>({at:f[sd].kn,t:"Knie "+(sd=="R"?"rechts":"links")+" "+f0(k[sd].fppa)+"°",dx:f[sd].kn.x<(f.L.hip.x+f.R.hip.x)/2?-12:12,dy:5,align:f[sd].kn.x<(f.L.hip.x+f.R.hip.x)/2?"right":"left"}));
+ const paint=async useVideo=>{g.fillStyle="#1b1d21";g.fillRect(0,0,W,Hh);
+  if(useVideo&&o.video){const v=makeVideo(o.video.src,!o.video.src.startsWith("blob:"));try{await waitVideo(v,15000);v.pause();await new Promise(ok=>{v.addEventListener("seeked",ok,{once:true});v.currentTime=Math.max(0,f.t);setTimeout(ok,3000)});g.drawImage(v,0,0,W,Hh)}finally{v.removeAttribute("src");v.load()}}
+  Skel.draw(g,f,p=>[p.x*sc,p.y*sc],{near,frontal:!side,lw:Math.max(3,W/150),tar:col.tar,far:col.far,labels,font:Math.max(14,Math.round(W/40))});return c.toDataURL("image/jpeg",.85)};
+ try{return await paint(true)}catch(e){try{return await paint(false)}catch(e2){return null}}}
+function sumsOf(list){const o={};for(const v of list)if(V[v].res){const si=speedInfo(v);o[v]={...V[v].res.sum,speed:si?si.sp:NaN,stepLen:si?si.step:NaN}}return o}
+function sums(){const own=Object.keys(V).filter(v=>!V[v].demo&&V[v].res);return sumsOf(own.length?own:Object.keys(V).filter(v=>V[v].demo&&V[v].res))}
+async function reportData(){const S=sums(),out=[];for(const v of Object.keys(VN))if(S[v])out.push({view:v,sum:S[v],img:await snapshot(v)});
+ return{client:st.client||"–",date:st.date,mode:st.mode,height:st.height,note:$("#note").value,extra:window.Plan?Plan.extra():"",findings:window.Plan?Plan.selected():[],views:out}}
+$("#custRep").onclick=async()=>{if(!Object.keys(sums()).length){say("Noch keine Auswertung.",true);return}
+ const w=window.open("","_blank");if(w)w.document.write('<p style="font:16px Arial;padding:24px">Bericht wird erstellt …</p>');say("Bericht wird erstellt …");
+ try{const html=Report.single(await reportData());if(w){w.document.open();w.document.write(html);w.document.close();say("Kundenbericht geöffnet. Dort „Drucken / als PDF speichern“ antippen.")}else{Report.open(html,fname("html").replace("Langefit-","Langefit-Kundenbericht-"));say("Kundenbericht erstellt.")}}
+ catch(e){if(w)w.close();say("Bericht konnte nicht erstellt werden: "+(e.message||e),true)}};
 /* Schnittstelle für app.js */
 const R1=x=>Math.round(x*10)/10,R3=x=>Math.round(x*1000)/1000,KEYS=["sh","hip","kn","an","he","to","el","wr"];
 function packFrames(fr){return{v:1,keys:KEYS,frames:fr.map(f=>[R3(f.t),f.w,f.h,f.nose?R1(f.nose.x):null,f.nose?R1(f.nose.y):null,...["L","R"].flatMap(s=>KEYS.flatMap(k=>{const p=f[s][k];return[R1(p.x),R1(p.y),Math.round((p.v??1)*100)/100,Math.round((p.z??0)*1000)/1000]}))])}}
 function unpackFrames(d){if(!d||!Array.isArray(d.frames))return[];const K=d.keys||KEYS;return d.frames.map(a=>{const f={t:a[0],w:a[1],h:a[2]};if(a[3]!=null)f.nose={x:a[3],y:a[4]};let i=5;for(const s of["L","R"]){f[s]={};for(const k of K){f[s][k]={x:a[i],y:a[i+1],v:a[i+2],z:a[i+3]};i+=4}}return f})}
 function cleanSum(v){const s=V[v].res&&V[v].res.sum;if(!s)return null;const si=speedInfo(v);const o={near:V[v].res.near,steps:V[v].res.steps.length,speed:si?si.sp:null,stepLen:si&&Number.isFinite(si.step)?Math.round(si.step*100)/100:null};for(const k in s)o[k]=typeof s[k]=="number"?(Number.isFinite(s[k])?Math.round(s[k]*100)/100:null):s[k];return o}
 window.Ana={VN,bv,f0,esc,
- demo(){for(const k in V){if(V[k].video)V[k].video.pause();Object.assign(V[k],EMPTY,{frames:LF.synth(st.mode,bv(k)),demo:true})}st.view="sideR";st.t=0;st.client="Beispiel Läuferin";st.height=178;st.date=new Date();$("#hgt").value=178;$("#note").value="";recompute()},
+ demo(){window.Plan&&Plan.set(null);for(const k in V){if(V[k].video)V[k].video.pause();Object.assign(V[k],EMPTY,{frames:LF.synth(st.mode,bv(k)),demo:true})}st.view="sideR";st.t=0;st.client="Beispiel Läuferin";st.height=178;st.date=new Date();$("#hgt").value=178;$("#note").value="";recompute()},
+ mode:()=>st.mode,sums,snapshot,reportData,unpack:unpackFrames,
  open(o){for(const k in V){if(V[k].video){V[k].video.pause();if(V[k].video.src.startsWith("blob:"))URL.revokeObjectURL(V[k].video.src)}Object.assign(V[k],EMPTY,{frames:[]})}
-  st.mode=o.mode||"run";st.client=o.client||"";st.height=o.height||178;st.date=o.date?new Date(o.date+"T12:00:00"):new Date();st.view="sideR";st.t=0;st.marks=[];$("#hgt").value=st.height;$("#note").value=o.note||"";setBig(false);say("");recompute()},
+  st.mode=o.mode||"run";st.client=o.client||"";st.height=o.height||178;st.date=o.date?new Date(o.date+"T12:00:00"):new Date();st.view="sideR";st.t=0;st.marks=[];$("#hgt").value=st.height;$("#note").value=o.note||"";setBig(false);say("");window.Plan&&Plan.set(o.plan||null);recompute()},
  async addSaved(view,{frames,videoUrl,swap,slow,speed}){const o=V[view];Object.assign(o,EMPTY,{frames:unpackFrames(frames),swap:!!swap,slow:slow||1,speed:speed||null,saved:true,url:videoUrl||""});compute(view);renderAll();
   if(videoUrl){const v=makeVideo(videoUrl,true);o.video=v;try{await waitVideo(v,30000);v.pause();v.currentTime=0}catch(e){o.video=null;say("Video „"+VN[view]+"“ konnte nicht geladen werden; das Skelett und die Werte sind trotzdem da.",true)}renderAll()}},
  firstWithData(){const k=Object.keys(V).find(k=>hasVid(V[k]));if(k&&k!=st.view)setView(k)},

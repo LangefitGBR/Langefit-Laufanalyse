@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=5">
+<link rel="stylesheet" href="css/app.css?v=6">
 </head>
 <body>
 
@@ -101,9 +101,40 @@
     <section>
       <h2>Verlauf</h2>
       <div class="trend" id="trend"></div>
-      <div class="scroll"><table class="sess"><thead><tr><th>Datum</th><th>Art</th><th>Videos</th><th>Tempo</th><th>Kadenz</th><th>Schrittlänge</th><th>Knie Aufsatz R / L</th><th>Knie innen R / L</th><th>Becken R / L</th></tr></thead><tbody id="sessRows"></tbody></table></div>
+      <div class="ctl" style="margin:0 0 6px"><button class="btn pri" id="cmpGo" disabled>Vorher-nachher vergleichen</button><span class="small muted" id="cmpHint">Zwei Termine anhaken</span></div>
+      <div class="scroll"><table class="sess"><thead><tr><th></th><th>Datum</th><th>Art</th><th>Videos</th><th>Tempo</th><th>Kadenz</th><th>Schrittlänge</th><th>Knie Aufsatz R / L</th><th>Knie innen R / L</th><th>Becken R / L</th></tr></thead><tbody id="sessRows"></tbody></table></div>
       <p class="muted small" id="sessEmpty" hidden>Noch keine Termine. Oben „Neuer Termin“ antippen.</p>
     </section>
+  </div>
+</main>
+
+<!-- Vorher-nachher-Vergleich -->
+<main class="band" id="scrCompare" hidden>
+  <div class="wrap">
+    <div class="views" role="tablist" aria-label="Kameraperspektive">
+      <button role="tab" id="c-sideR" aria-selected="true">Seite rechts<small></small></button>
+      <button role="tab" id="c-sideL" aria-selected="false">Seite links<small></small></button>
+      <button role="tab" id="c-front" aria-selected="false">Vorne<small></small></button>
+      <button role="tab" id="c-back" aria-selected="false">Hinten<small></small></button>
+    </div>
+    <p class="muted" id="cmpEmpty" hidden>Diese beiden Termine haben keine gemeinsame Ansicht. Für einen Vergleich braucht es in beiden Terminen ein Video aus derselben Perspektive.</p>
+    <div id="cmpBody">
+      <div class="cmp2">
+        <figure><div class="stage cst"><canvas id="cmpA"></canvas></div><figcaption id="cmpCapA"></figcaption></figure>
+        <figure><div class="stage cst"><canvas id="cmpB"></canvas></div><figcaption id="cmpCapB"></figcaption></figure>
+      </div>
+      <div class="ctl">
+        <button class="btn" id="cmpPlay">Pause</button>
+        <input type="range" id="cmpScrub" min="0" max="1000" value="0" aria-label="Zeitpunkt ab Fußaufsatz">
+        <select id="cmpSpeed" class="btn" aria-label="Geschwindigkeit"><option value="1">1×</option><option value="0.5">0,5×</option><option value="0.25" selected>0,25×</option></select>
+      </div>
+      <p class="small muted">Beide Videos starten synchron beim ersten Fußaufsatz.</p>
+      <div class="two" style="margin-top:18px">
+        <div><h2>Werte im Vergleich</h2><div class="scroll"><table><thead><tr><th>Kennwert</th><th>Vorher</th><th>Nachher</th><th>Veränderung</th><th></th></tr></thead><tbody id="cmpRows"></tbody></table></div></div>
+        <div><h2 id="cmpKT">Kniebeugung über den Schrittzyklus</h2><div class="fig"><svg id="cmpK" role="img" aria-label="Kurven vorher und nachher"></svg></div><p class="small muted">Gestrichelt: vorher. Durchgezogen: nachher.</p></div>
+      </div>
+      <div class="ctl"><button class="btn pri" id="cmpRep">Vergleichsbericht für Kund:in</button><span class="msg" id="cmpMsg" role="status"></span></div>
+    </div>
   </div>
 </main>
 
@@ -163,6 +194,15 @@
 
 <section class="band" style="padding-top:8px">
   <div class="wrap">
+    <h2>Auffälligkeiten und Übungen</h2>
+    <p class="small muted" style="margin-top:-6px">Vorschläge aus den Messwerten. Abwählen, was nicht passt; nur Angehaktes kommt in den Kundenbericht.</p>
+    <div class="advg" id="adv"></div>
+    <label class="fld" style="margin-top:14px"><span>Eigene Übungen und Hinweise für den Kundenbericht</span><textarea id="extra" placeholder="z. B. 2× pro Woche Kraftzirkel, Schuhberatung, nächster Termin in 6 Wochen"></textarea></label>
+  </div>
+</section>
+
+<section class="band" style="padding-top:8px">
+  <div class="wrap">
     <h2>Einzelne Schritte</h2>
     <div class="scroll"><table id="steps"><thead><tr id="stHead"></tr></thead><tbody></tbody></table></div>
   </div>
@@ -174,7 +214,7 @@
       <h2>Einschätzung und Export</h2>
       <label for="note" class="small muted">Notiz zum Termin (wird automatisch gespeichert und erscheint im Bericht)</label>
       <textarea id="note" placeholder="Auffälligkeiten, Empfehlungen, nächste Übungen"></textarea>
-      <div class="ctl"><button class="btn pri" id="dl">Bericht herunterladen</button><button class="btn" id="csv">Messdaten (CSV)</button><button class="btn" id="copy">Zusammenfassung kopieren</button></div>
+      <div class="ctl"><button class="btn pri" id="custRep">Kundenbericht</button><button class="btn" id="dl">Technischer Bericht</button><button class="btn" id="csv">Messdaten (CSV)</button><button class="btn" id="copy">Zusammenfassung kopieren</button></div>
       <div class="msg" id="msg" role="status"></div>
     </div>
     <div>
@@ -204,11 +244,16 @@
   <div class="wrap small muted">Laufschule Langefit · Videos und Messwerte liegen in der Datenbank der Laufschule (Supabase, EU-Rechenzentrum) und sind nur für angemeldete Teammitglieder sichtbar.</div>
 </footer>
 
-<script src="config.js?v=5"></script>
-<script src="lib/supabase.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="lib/supabase.js?v=6"></script>
 <script src="mp/pose.js"></script>
-<script src="js/core.js?v=5"></script>
-<script src="js/analysis.js?v=5"></script>
-<script src="js/app.js?v=5"></script>
+<script src="js/core.js?v=6"></script>
+<script src="js/skel.js?v=6"></script>
+<script src="js/advice.js?v=6"></script>
+<script src="js/report.js?v=6"></script>
+<script src="js/plan.js?v=6"></script>
+<script src="js/analysis.js?v=6"></script>
+<script src="js/compare.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
 </body>
 </html>

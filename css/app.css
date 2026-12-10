@@ -128,3 +128,20 @@ textarea{width:100%;min-height:120px;font:16px/1.5 Barlow,sans-serif;padding:10p
 .save.ok{color:#d9f5e5}.save.bad{color:#ffe1a8}
 .btn.danger{color:var(--warn);border-color:var(--line)}
 .ses-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+
+/* Empfehlungen, Vergleich */
+.advg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.advc{border:1.5px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--bg)}
+.advc.off{opacity:.55}
+.advh{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.advh b{display:block;font:700 22px/1.15 "Barlow Condensed",sans-serif}
+.advh .small{display:block}
+.advc ul{list-style:none;margin:10px 0 0;padding:0}
+.advc li{border-top:1px solid var(--line);padding:8px 0}
+.advc li label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.advc input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--tar)}
+.sess input[type=checkbox]{width:22px;height:22px;accent-color:var(--tar)}
+.cmp2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.cmp2 figure{margin:0}.cmp2 figcaption{font:700 20px "Barlow Condensed",sans-serif;margin-top:6px}
+.cst{height:clamp(300px,55vh,560px)}
+@media(max-width:600px){.cmp2{gap:6px}.cst{height:clamp(240px,45vh,420px)}}

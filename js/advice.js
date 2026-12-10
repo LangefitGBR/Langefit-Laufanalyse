@@ -1,0 +1,73 @@
+/* Auffälligkeiten erkennen, Übungen vorschlagen, Werte verständlich erklären.
+   Den Übungskatalog (EX) und die Regeln (findings) kann das Team hier anpassen. */
+(function(){
+const EX={
+ metronom:{t:"Kadenz-Training mit Metronom",d:"3× pro Woche in lockeren Läufen 5–10 Minuten, Metronom auf etwa 5 % mehr als die aktuelle Kadenz",c:"Kürzere, schnellere Schritte; der Fuß landet näher unter dem Körper."},
+ askip:{t:"A-Skips",d:"3× 20 m vor dem Lauf",c:"Knie anheben, Fuß aktiv unter dem Körper aufsetzen."},
+ hills:{t:"Kurze Bergsprints",d:"6–8× 10 Sekunden, 1× pro Woche",c:"Bergauf landet der Fuß fast automatisch unter dem Körper."},
+ pogo:{t:"Pogo-Hops",d:"3× 20 Sprünge",c:"Kurzer, federnder Bodenkontakt aus dem Sprunggelenk."},
+ rope:{t:"Seilspringen",d:"3× 1 Minute",c:"Leise, weiche Landung auf dem Vorfuß."},
+ clam:{t:"Clamshells mit Miniband",d:"3× 15 pro Seite",c:"Becken stabil halten, Knie öffnen ohne nach hinten zu kippen."},
+ monster:{t:"Seitgehen mit Miniband",d:"3× 10 m pro Richtung",c:"Knie bleiben über den Füßen, Spannung im Band halten."},
+ stepdown:{t:"Step-downs vor dem Spiegel",d:"3× 10 pro Seite",c:"Langsam absenken, das Knie bleibt über dem zweiten Zeh."},
+ slsquat:{t:"Einbeinige Kniebeuge",d:"3× 8 pro Seite",c:"Knie zeigt nach vorne, Becken bleibt waagerecht."},
+ hiphike:{t:"Beckenheben auf der Stufe (Hip Hikes)",d:"3× 12 pro Seite",c:"Auf einem Bein stehen, freie Beckenseite langsam senken und wieder anheben."},
+ sideplank:{t:"Seitstütz mit Beinabspreizen",d:"3× 8–10 pro Seite",c:"Körper in einer Linie, oberes Bein kontrolliert heben."},
+ balance:{t:"Einbeinstand mit Störung",d:"3× 30 Sekunden pro Seite",c:"Becken waagerecht halten, z. B. dabei einen Ball werfen."},
+ deadbug:{t:"Dead Bugs",d:"3× 10 pro Seite",c:"Der untere Rücken bleibt am Boden."},
+ hipflex:{t:"Hüftbeuger-Dehnung im Ausfallschritt",d:"2× 45 Sekunden pro Seite",c:"Becken aufrichten, Gesäß anspannen."},
+ wall:{t:"Wand-Lehne-Drill",d:"3× 20 Sekunden",c:"Der ganze Körper als gerade Linie leicht nach vorne geneigt, aus dem Sprunggelenk."},
+ suitcase:{t:"Einseitiges Tragen (Suitcase Carry)",d:"3× 20 m pro Seite",c:"Gewicht auf einer Seite tragen, ohne zur Seite zu kippen."},
+ line:{t:"Laufen an einer Linie",d:"3× 30 m",c:"Die Linie liegt zwischen den Füßen: links landet links, rechts landet rechts."},
+ split:{t:"Bulgarian Split Squats",d:"3× 8 pro Seite, schwächere Seite zuerst",c:"Kontrolliert absenken, Knie stabil über dem Fuß."},
+ hops:{t:"Einbeinige Sprünge",d:"3× 10 pro Seite",c:"Leise und stabil landen; beide Seiten vergleichen."},
+ spanish:{t:"Exzentrische Kniebeugen",d:"3× 10, 3 Sekunden absenken",c:"Langsam nach unten, Kraft für die Landephase aufbauen."},
+ calf:{t:"Einbeiniges Wadenheben",d:"3× 15 pro Seite",c:"Ganz hoch, langsam ab."}
+};
+const EXPL={
+ speed:"Das Tempo auf dem Laufband während der Aufnahme.",
+ stepLen:"Wie weit du mit jedem Schritt kommst.",
+ cad:"Wie viele Schritte du pro Minute machst. Eine etwas höhere Kadenz senkt oft die Belastung bei jeder Landung.",
+ ct:"Wie lange dein Fuß bei jedem Schritt am Boden ist.",
+ flight:"Wie lange du zwischen zwei Schritten in der Luft bist.",
+ kIC:"Wie stark dein Knie gebeugt ist, wenn der Fuß aufsetzt. Ein leicht gebeugtes Knie federt die Landung ab.",
+ kSt:"Wie tief du nach dem Aufsetzen ins Knie gehst.",
+ kSw:"Wie stark du das Bein beim Nach-vorne-Schwingen anbeugst.",
+ trunk:"Wie stark sich dein Oberkörper nach vorne neigt.",
+ shank:"Wie weit der Unterschenkel beim Aufsetzen nach vorne zeigt. Große Werte heißen: Der Fuß landet weit vor dem Körper.",
+ over:"Wie weit die Ferse beim Aufsetzen vor der Hüfte landet.",
+ osc:"Wie stark du dich bei jedem Schritt auf und ab bewegst.",
+ sym:"Unterschied zwischen rechtem und linkem Bein bei der Bodenkontaktzeit.",
+ fppa:"Ob dein Knie beim Aufsetzen nach innen fällt.",
+ drop:"Ob dein Becken auf der Seite des freien Beins absinkt.",
+ lean:"Ob dein Oberkörper zur Seite des Standbeins kippt.",
+ sw:"Wie breit deine Füße auseinander landen.",
+ cross:"Wie oft ein Fuß über die Mitte des Körpers landet."
+};
+const has=(s,k)=>s&&Number.isFinite(s[k]);
+const sideTxt=(r,l)=>r&&l?"beidseitig":r?"rechts":l?"links":"";
+/* sums: {sideR,sideL,front,back} → Zusammenfassungen (res.sum); mode: run|walk */
+function findings(mode,sums){
+ const run=mode=="run",F=[],R=k=>LF.ref(mode,"side")[k],RF=k=>LF.ref(mode,"front")[k];
+ const sides=["sideR","sideL"].filter(v=>sums[v]),front=sums.back||sums.front,all=Object.values(sums).filter(Boolean);
+ const any=(arr,fn)=>arr.some(fn),hi=(v,r)=>Number.isFinite(v)&&r&&r[1]!=null&&v>r[1],lo=(v,r)=>Number.isFinite(v)&&r&&r[0]!=null&&v<r[0];
+ const cad=all.map(s=>s.cad).filter(Number.isFinite),cadM=cad.length?cad.reduce((a,b)=>a+b,0)/cad.length:NaN;
+ if(run&&lo(cadM,R("cad")))F.push({id:"cad",t:"Niedrige Kadenz",w:`Mit ${Math.round(cadM)} Schritten pro Minute machst du eher wenige, lange Schritte. Das geht oft mit härteren Landungen einher.`,ex:["metronom","askip","rope"]});
+ const os=sides.filter(v=>hi(sums[v].over,R("over"))||hi(sums[v].shank,R("shank")));
+ if(run&&os.length)F.push({id:"over",t:"Fuß landet weit vor dem Körper",w:`Beim Aufsetzen landet der Fuß ${sideTxt(os.includes("sideR"),os.includes("sideL"))} deutlich vor der Hüfte (Overstriding). Das bremst bei jedem Schritt und belastet Knie und Schienbein.`,ex:["metronom","askip","hills"]});
+ if(any(all,s=>hi(s.osc,run?R("osc"):R("osc"))))F.push({id:"osc",t:"Viel Auf-und-Ab-Bewegung",w:"Du bewegst dich bei jedem Schritt stark nach oben und unten. Diese Energie fehlt für den Vortrieb.",ex:run?["metronom","pogo","rope"]:["balance","calf"]});
+ const deep=sides.filter(v=>hi(sums[v].kSt,R("kSt"))),stiff=sides.filter(v=>lo(sums[v].kSt,R("kSt")));
+ if(deep.length)F.push({id:"deep",t:"Tiefes Einsinken im Knie",w:`Nach dem Aufsetzen gehst du ${sideTxt(deep.includes("sideR"),deep.includes("sideL"))} sehr tief ins Knie. Mehr Kraft in Oberschenkel und Gesäß stabilisiert die Landung.`,ex:["spanish","split","stepdown"]});
+ if(run&&stiff.length)F.push({id:"stiff",t:"Wenig Federung im Knie",w:`Dein Knie ${sideTxt(stiff.includes("sideR"),stiff.includes("sideL"))} gibt beim Landen kaum nach. Die Stöße werden dadurch weniger abgefedert.`,ex:["pogo","rope","calf"]});
+ const tr=sides.map(v=>sums[v].trunk).filter(Number.isFinite),trM=tr.length?tr.reduce((a,b)=>a+b,0)/tr.length:NaN;
+ if(hi(trM,R("trunk")))F.push({id:"trunkfwd",t:"Starke Vorlage des Oberkörpers",w:"Dein Oberkörper neigt sich deutlich nach vorne. Oft steckt ein verkürzter Hüftbeuger oder eine schwache Rumpfmuskulatur dahinter.",ex:["hipflex","deadbug"]});
+ if(run&&lo(trM,R("trunk")))F.push({id:"trunkup",t:"Sehr aufrechter Oberkörper",w:"Du läufst fast senkrecht oder leicht nach hinten geneigt. Eine leichte Vorlage aus dem Sprunggelenk erleichtert den Vortrieb.",ex:["wall"]});
+ if(front){const r=hi(front.aR,RF("fppa")),l=hi(front.aL,RF("fppa"));if(r||l)F.push({id:"valgus",side:sideTxt(r,l),t:"Knie fällt nach innen ("+sideTxt(r,l)+")",w:"Beim Aufsetzen knickt dein Knie nach innen. Kräftige Hüftabduktoren und Außenrotatoren halten das Knie über dem Fuß.",ex:["clam","monster","stepdown","slsquat"]});
+  const dr=hi(front.dR,RF("drop")),dl=hi(front.dL,RF("drop"));if(dr||dl)F.push({id:"drop",side:sideTxt(dr,dl),t:"Becken sinkt ab (Standbein "+sideTxt(dr,dl)+")",w:"Wenn du auf einem Bein stehst, sinkt das Becken auf der anderen Seite ab. Das deutet auf einen schwachen mittleren Gesäßmuskel hin.",ex:["hiphike","sideplank","balance"]});
+  if(hi(front.lean,RF("lean")))F.push({id:"lean",t:"Oberkörper kippt zur Seite",w:"Dein Oberkörper weicht bei jedem Schritt zur Seite des Standbeins aus.",ex:["sideplank","suitcase"]});
+  if(lo(front.sw,RF("sw"))||hi(front.cross,RF("cross")))F.push({id:"cross",t:"Füße landen eng oder über der Mitte",w:"Deine Füße landen sehr nah an oder über der Körpermitte. Das bringt Becken und Knie unter Spannung.",ex:["line","monster"]})}
+ const asym=any(all,s=>hi(s.sym,R("sym")))||(sums.sideR&&sums.sideL&&Number.isFinite(sums.sideR.ct)&&Number.isFinite(sums.sideL.ct)&&Math.abs(sums.sideR.ct-sums.sideL.ct)/((sums.sideR.ct+sums.sideL.ct)/2)*100>5);
+ if(asym)F.push({id:"asym",t:"Unterschied zwischen rechts und links",w:"Ein Bein bleibt deutlich länger am Boden als das andere. Einbeiniges Kraft- und Sprungtraining gleicht das aus.",ex:["hops","split"]});
+ return F}
+window.Advice={EX,EXPL,findings};
+})();

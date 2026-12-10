@@ -40,9 +40,11 @@ create table if not exists public.sessions (
   session_date date not null default current_date,
   mode text not null default 'run' check (mode in ('run', 'walk')),
   note text,
+  plan jsonb,
   created_at timestamptz not null default now(),
   created_by uuid default auth.uid()
 );
+alter table public.sessions add column if not exists plan jsonb;
 create index if not exists sessions_client_idx on public.sessions(client_id, session_date desc);
 
 -- 4. Einzelne Videos/Ansichten eines Termins
