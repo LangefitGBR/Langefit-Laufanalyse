@@ -1,7 +1,7 @@
 /* Skelett zeichnen: gemeinsam genutzt von Standbildern (Bericht) und Vergleichsansicht */
 (function(){
 const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
-function draw(ctx,f,P,o){o=o||{};if(!f||!f.L||!f.R)return;const lw=o.lw||5,tar=o.tar||"#e8644d",far=o.far||"#9aa3ae",near=o.near||null;
+function draw(ctx,f,P,o){o=o||{};if(!f||!f.L||!f.R)return;const lw=o.lw||5,tar=o.tar||"#de6e3a",far=o.far||"#9aa3ae",near=o.near||null;
  const limb=(j,c)=>{ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.lineCap="round";ctx.lineJoin="round";const seg=pts=>{if(pts.some(p=>!p))return;ctx.beginPath();pts.forEach((p,i)=>{const[x,y]=P(p);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()};
   seg([j.hip,j.kn,j.an,j.he,j.to,j.an]);if(j.el)seg([j.sh,j.el,j.wr]);ctx.fillStyle="#fff";for(const p of[j.hip,j.kn,j.an])if(p){const[x,y]=P(p);ctx.beginPath();ctx.arc(x,y,lw*.55,0,7);ctx.fill()}};
  const sh=mid(f.L.sh,f.R.sh),hp=mid(f.L.hip,f.R.hip);
