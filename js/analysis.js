@@ -75,11 +75,11 @@ function draw(){
  const dpr=devicePixelRatio||1,W=cv.clientWidth,Hh=cv.clientHeight;if(!W)return;if(cv.width!=Math.round(W*dpr)||cv.height!=Math.round(Hh*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,Hh);const o=vw(),F=fit(),P=p=>[F.ox+p.x*F.s,F.oy+p.y*F.s];
  if(colN--<=0){const cs=getComputedStyle(document.documentElement);col={tar:cs.getPropertyValue("--tar").trim()||"#de6e3a",far:cs.getPropertyValue("--far").trim()||"#9aa3ae"};colN=60}
- if(o.video){ctx.fillStyle="#1b1d21";ctx.fillRect(0,0,W,Hh);if(o.video.readyState>=2)ctx.drawImage(o.video,F.ox,F.oy,F.w*F.s,F.h*F.s)}
- else if(!o.demo){ctx.fillStyle="#1b1d21";ctx.fillRect(0,0,W,Hh);ctx.textAlign="center";ctx.fillStyle="#f2f2f0";ctx.font="700 26px 'Barlow Condensed',sans-serif";if(o.frames.length){ctx.font="500 14px Barlow,sans-serif";ctx.fillStyle="#b9bbbf";ctx.fillText(o.saved?"Nur Bewegungsdaten (Video nicht gespeichert)":"Video wird geladen …",W/2,24)}else ctx.fillText("Noch kein Video für „"+VN[st.view]+"“",W/2,Hh/2-8);if(!o.frames.length){ctx.font="500 16px Barlow,sans-serif";ctx.fillStyle="#b9bbbf";ctx.fillText("„Video aufnehmen“ oder „Video wählen“ antippen",W/2,Hh/2+20)}}
- else{const g=ctx.createLinearGradient(0,0,0,Hh);g.addColorStop(0,"#25282d");g.addColorStop(1,"#17181b");ctx.fillStyle=g;ctx.fillRect(0,0,W,Hh);const gy=F.oy+640*F.s;
-  if(isSide()){ctx.fillStyle="#2f3238";ctx.fillRect(F.ox+120*F.s,gy,760*F.s,18*F.s);ctx.fillStyle="#3c4047";ctx.fillRect(F.ox+120*F.s,gy,760*F.s,3*F.s);const off=(st.t*3.2*300*F.s)%(60*F.s);ctx.fillStyle="#454951";for(let x=F.ox+120*F.s-off;x<F.ox+880*F.s;x+=60*F.s)if(x>F.ox+120*F.s)ctx.fillRect(x,gy+8*F.s,22*F.s,3*F.s)}
-  else{ctx.fillStyle="#2f3238";ctx.beginPath();ctx.moveTo(F.ox+380*F.s,gy-40*F.s);ctx.lineTo(F.ox+620*F.s,gy-40*F.s);ctx.lineTo(F.ox+680*F.s,gy+20*F.s);ctx.lineTo(F.ox+320*F.s,gy+20*F.s);ctx.fill();ctx.strokeStyle="#454951";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(F.ox+500*F.s,gy-40*F.s);ctx.lineTo(F.ox+500*F.s,gy+20*F.s);ctx.stroke()}}
+ if(o.video){ctx.fillStyle="#f6f0ea";ctx.fillRect(0,0,W,Hh);if(o.video.readyState>=2)ctx.drawImage(o.video,F.ox,F.oy,F.w*F.s,F.h*F.s)}
+ else if(!o.demo){ctx.fillStyle="#f6f0ea";ctx.fillRect(0,0,W,Hh);ctx.textAlign="center";ctx.fillStyle="#1c1d20";ctx.font="700 26px 'Barlow Condensed',sans-serif";if(o.frames.length){ctx.font="500 14px Barlow,sans-serif";ctx.fillStyle="#6a6660";ctx.fillText(o.saved?"Nur Bewegungsdaten (Video nicht gespeichert)":"Video wird geladen …",W/2,24)}else ctx.fillText("Noch kein Video für „"+VN[st.view]+"“",W/2,Hh/2-8);if(!o.frames.length){ctx.font="500 16px Barlow,sans-serif";ctx.fillStyle="#6a6660";ctx.fillText("„Video aufnehmen“ oder „Video wählen“ antippen",W/2,Hh/2+20)}}
+ else{const g=ctx.createLinearGradient(0,0,0,Hh);g.addColorStop(0,"#ffffff");g.addColorStop(1,"#fbe8dc");ctx.fillStyle=g;ctx.fillRect(0,0,W,Hh);const gy=F.oy+640*F.s;
+  if(isSide()){ctx.fillStyle="#efd9c9";ctx.fillRect(F.ox+120*F.s,gy,760*F.s,18*F.s);ctx.fillStyle="#de6e3a";ctx.fillRect(F.ox+120*F.s,gy,760*F.s,3*F.s);const off=(st.t*3.2*300*F.s)%(60*F.s);ctx.fillStyle="#e3c6b2";for(let x=F.ox+120*F.s-off;x<F.ox+880*F.s;x+=60*F.s)if(x>F.ox+120*F.s)ctx.fillRect(x,gy+8*F.s,22*F.s,3*F.s)}
+  else{ctx.fillStyle="#efd9c9";ctx.beginPath();ctx.moveTo(F.ox+380*F.s,gy-40*F.s);ctx.lineTo(F.ox+620*F.s,gy-40*F.s);ctx.lineTo(F.ox+680*F.s,gy+20*F.s);ctx.lineTo(F.ox+320*F.s,gy+20*F.s);ctx.fill();ctx.strokeStyle="#de6e3a";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(F.ox+500*F.s,gy-40*F.s);ctx.lineTo(F.ox+500*F.s,gy+20*F.s);ctx.stroke()}}
  const f=frameAt(st.t),r=o.res,nr=isSide()&&r&&r.near?r.near:null;
  if(!f&&lastRead){$("#read").innerHTML="";lastRead=""}
  if(f&&f.L&&f.R){
@@ -87,12 +87,12 @@ function draw(){
   const limb=(j,c)=>{ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.lineCap="round";ctx.lineJoin="round";const seg=pts=>{if(pts.some(p=>!p))return;ctx.beginPath();pts.forEach((p,i)=>{const[x,y]=P(p);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()};
    seg([j.hip,j.kn,j.an,j.he,j.to,j.an]);if(j.el)seg([j.sh,j.el,j.wr]);ctx.fillStyle="#fff";for(const p of[j.hip,j.kn,j.an])if(p){const[x,y]=P(p);ctx.beginPath();ctx.arc(x,y,lw*.55,0,7);ctx.fill()}};
   const sh=mid(f.L.sh,f.R.sh),hp=mid(f.L.hip,f.R.hip);
-  if(nr){ctx.globalAlpha=.35;limb(f[nr=="R"?"L":"R"],col.far);ctx.globalAlpha=1}else limb(f.L,col.far);ctx.strokeStyle="#e9e9e6";ctx.lineWidth=lw*1.2;ctx.beginPath();ctx.moveTo(...P(hp));ctx.lineTo(...P(sh));ctx.stroke();
+  if(nr){ctx.globalAlpha=.35;limb(f[nr=="R"?"L":"R"],col.far);ctx.globalAlpha=1}else limb(f.L,col.far);const lightBg=!(o.video&&o.video.readyState>=2),trunkC=lightBg?"#3a3c40":"#f2f2f0";ctx.strokeStyle=trunkC;ctx.lineWidth=lw*1.2;ctx.beginPath();ctx.moveTo(...P(hp));ctx.lineTo(...P(sh));ctx.stroke();
   if(!isSide()){ctx.lineWidth=lw*.8;for(const[a,b]of[[f.L.hip,f.R.hip],[f.L.sh,f.R.sh]]){ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke()}}
-  if(f.nose){const[x,y]=P(f.nose);ctx.fillStyle="#e9e9e6";ctx.beginPath();ctx.arc(x,y,lw*2,0,7);ctx.fill()}
+  if(f.nose){const[x,y]=P(f.nose);ctx.fillStyle=trunkC;ctx.beginPath();ctx.arc(x,y,lw*2,0,7);ctx.fill()}
   limb(f[nr||"R"],col.tar);
   const tt=st.t/slowK(st.view),k=r&&r.ser.find(x=>x.t>=tt-1e-6);
-  ctx.font="600 15px Barlow,sans-serif";ctx.lineWidth=4;ctx.strokeStyle="rgba(20,21,24,.85)";ctx.fillStyle="#fff";
+  ctx.font="600 15px Barlow,sans-serif";ctx.lineWidth=4;ctx.strokeStyle=lightBg?"rgba(255,255,255,.9)":"rgba(20,21,24,.85)";ctx.fillStyle=lightBg?"#1c1d20":"#fff";
   if(k){if(isSide()){const q=nr||"R",[kx,ky]=P(f[q].kn),[sx,sy]=P(sh);label(f0(k[q].knee)+"°",kx+12,ky-8);label("Rumpf "+f0(k.trunk)+"°",sx+14,sy)}
    else{for(const s of["L","R"]){const[kx,ky]=P(f[s].kn),out=f[s].kn.x<hp.x?-1:1;label(f0(k[s].fppa)+"°",kx+out*12,ky+5,out<0?"right":"left")}
     const rx=Math.max(f.L.hip.x,f.R.hip.x),[hx,hy]=P({x:rx,y:hp.y});label("Becken "+f0(Math.abs(k.tilt))+"°",hx+14,hy+5)}
@@ -211,9 +211,9 @@ async function snapshot(view){const o=V[view],r=o.res;if(!r||!o.frames.length)re
  const side=bv(view)=="side",near=side&&r.near?r.near:null,k=r.ser[i];
  const sc=Math.min(1,820/Math.max(f.w,f.h)),W=Math.round(f.w*sc),Hh=Math.round(f.h*sc),c=document.createElement("canvas");c.width=W;c.height=Hh;const g=c.getContext("2d");
  const labels=side?[{at:f[near||"R"].kn,t:f0(k[near||"R"].knee)+"°",dx:12,dy:-8}]:[keySide].map(sd=>({at:f[sd].kn,t:"Knie "+(sd=="R"?"rechts":"links")+" "+f0(k[sd].fppa)+"°",dx:f[sd].kn.x<(f.L.hip.x+f.R.hip.x)/2?-12:12,dy:5,align:f[sd].kn.x<(f.L.hip.x+f.R.hip.x)/2?"right":"left"}));
- const paint=async useVideo=>{g.fillStyle="#1b1d21";g.fillRect(0,0,W,Hh);
+ const paint=async useVideo=>{g.fillStyle="#f6f0ea";g.fillRect(0,0,W,Hh);
   if(useVideo&&o.video){const v=makeVideo(o.video.src,!o.video.src.startsWith("blob:"));try{await waitVideo(v,15000);v.pause();await new Promise(ok=>{v.addEventListener("seeked",ok,{once:true});v.currentTime=Math.max(0,f.t);setTimeout(ok,3000)});g.drawImage(v,0,0,W,Hh)}finally{v.removeAttribute("src");v.load()}}
-  Skel.draw(g,f,p=>[p.x*sc,p.y*sc],{near,frontal:!side,lw:Math.max(3,W/150),tar:col.tar,far:col.far,labels,font:Math.max(14,Math.round(W/40))});return c.toDataURL("image/jpeg",.85)};
+  Skel.draw(g,f,p=>[p.x*sc,p.y*sc],{near,frontal:!side,lw:Math.max(3,W/150),tar:col.tar,far:col.far,labels,font:Math.max(14,Math.round(W/40)),trunk:useVideo&&o.video?"#f2f2f0":"#3a3c40"});return c.toDataURL("image/jpeg",.85)};
  try{return await paint(true)}catch(e){try{return await paint(false)}catch(e2){return null}}}
 function sumsOf(list){const o={};for(const v of list)if(V[v].res){const si=speedInfo(v);o[v]={...V[v].res.sum,speed:si?si.sp:NaN,stepLen:si?si.step:NaN}}return o}
 function sums(){const own=Object.keys(V).filter(v=>!V[v].demo&&V[v].res);return sumsOf(own.length?own:Object.keys(V).filter(v=>V[v].demo&&V[v].res))}
