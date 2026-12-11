@@ -34,7 +34,7 @@ let FONTS="";(async()=>{const F=[["Barlow",400,"barlow-latin-400-normal"],["Barl
  try{const parts=await Promise.all(F.map(async([fam,w,file])=>{const b=await(await fetch(new URL("fonts/"+file+".woff2",location.href))).blob();const u=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});return`@font-face{font-family:"${fam}";font-weight:${w};font-style:normal;src:url(${u}) format("woff2")}`}));FONTS=parts.join("")}catch(e){}})();
 const logoTag=()=>LOGO?`<img src="${LOGO}" alt="Lange fit">`:"";
 function exercisesHTML(F,extra){if(!F.length&&!extra)return"";return`<h2>Deine Übungen</h2>`+F.map(f=>`<div class="f"><h3>${esc(f.t)}</h3><p>${esc(f.w)}</p>${f.exercises.length?`<ol>${f.exercises.map(e=>`<li><b>${esc(e.t)}</b>, ${esc(e.d)}<small>${esc(e.c)}</small></li>`).join("")}</ol>`:""}</div>`).join("")+(extra?`<div class="f"><h3>Weitere Hinweise</h3><p style="white-space:pre-wrap">${esc(extra)}</p></div>`:"")}
-function page(title,head,body){return`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${FONTS}${CSS}</style></head><body>${head}<div class="wrap">${body}<p class="foot">Diese Analyse ist eine Einschätzung aus Videoaufnahmen (zweidimensional) und keine medizinische Diagnose. Bei Schmerzen oder Beschwerden bitte ärztlich abklären lassen.<br>Laufschule Langefit</p></div><button class="pbtn" onclick="window.print()">Drucken / als PDF speichern</button></body></html>`}
+function page(title,head,body,foot){return`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${FONTS}${CSS}</style></head><body>${head}<div class="wrap">${body}<p class="foot">${foot||"Diese Analyse ist eine Einschätzung aus Videoaufnahmen (zweidimensional) und keine medizinische Diagnose. Bei Schmerzen oder Beschwerden bitte ärztlich abklären lassen."}<br>Laufschule Langefit</p></div><button class="pbtn" onclick="window.print()">Drucken / als PDF speichern</button></body></html>`}
 /* d: {client,date,mode,height,note,extra,findings,views:[{view,sum,img}]} */
 function single(d){const art=d.mode=="walk"?"Ganganalyse":"Laufanalyse";let ok=0,warn=0;
  const views=d.views.map(v=>{const rows=rowsFor(v.view).filter(r=>Number.isFinite(v.sum[r[0]])).map(([k,l,u,dg,rk])=>{const r=refOf(d.mode,v.view,rk),c=rk?LF.status(v.sum[k],r):"";if(c=="ok")ok++;else if(c)warn++;
@@ -57,5 +57,5 @@ function compare(c){const art=c.mode=="walk"?"Ganganalyse":"Laufanalyse";let bet
 /* Bericht in neuem Tab öffnen (zum Drucken oder Teilen); falls blockiert: herunterladen */
 function open(html,name){const url=URL.createObjectURL(new Blob([html],{type:"text/html"}));const w=window.open(url,"_blank");
  if(!w){const a=document.createElement("a");a.href=url;a.download=name||"Bericht.html";document.body.appendChild(a);a.click();a.remove()}setTimeout(()=>URL.revokeObjectURL(url),120000);return!!w}
-window.Report={single,compare,open,rowsFor};
+window.Report={single,compare,open,rowsFor,page,logoTag,esc};
 })();

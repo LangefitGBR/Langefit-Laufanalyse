@@ -40,6 +40,14 @@ Seite in Safari öffnen → Teilen → **Zum Home-Bildschirm**. Dann startet sie
 3. Ansicht wählen (Seite rechts, Seite links, Vorne, Hinten) → **Video aufnehmen**. Erkennung und Speichern laufen automatisch.
 4. Notiz schreiben, Bericht herunterladen. Im Profil erscheint der Termin mit Verlauf.
 
+## Live-Feedback
+Im Kundenprofil oder im Termin „Live-Feedback“ antippen. Das Tablet zeigt das Skelett in Echtzeit und misst die Kadenz (Schritte pro Minute), von der Seite, von vorne oder von hinten. Mit „Aktuell + 5 %“ und „Metronom an“ gibt ein Klick den Takt für das Kadenz-Training vor; grün heißt: Schritte passen zum Takt. Im Termin lässt sich das Ergebnis mit „In Notiz übernehmen“ festhalten. Es wird nichts aufgezeichnet oder hochgeladen.
+Für Laufen braucht die Erkennung mindestens etwa 10 Bilder pro Sekunde; schafft das Gerät weniger, zeigt die App das an, statt einen falschen Wert anzuzeigen.
+
+## Sturzrisiko-Check (Gehtest)
+Im Kundenprofil „Sturzrisiko-Check“ antippen. Screening nach dem STEADI-Programm der US-Gesundheitsbehörde CDC: drei Fragen, Timed Up and Go (ab 12 s erhöhtes Risiko), 30-Sekunden-Aufstehtest (Normwerte nach Alter und Geschlecht ab 60 Jahren), Gleichgewicht in vier Stufen (Tandemstand unter 10 s erhöhtes Risiko) und optional Gehtempo über 4 m (unter 0,8 m/s erhöhtes Risiko). Stoppuhren und Countdowns sind eingebaut; beim Aufstehtest kann die Kamera mitzählen. Ergebnis mit Ampel, passenden Übungen, Verlauf im Profil und Bericht für Kund:innen.
+Einmalig nötig: `supabase/update-2026-12.sql` im Supabase SQL Editor ausführen (legt die Tabelle an und schärft die Sicherheit nach).
+
 ## Grenzen
 - Zweidimensionale Schätzung aus einem Video; keine Diagnose.
 - Von der Seite wird nur das Bein zur Kamera ausgewertet.
@@ -52,6 +60,10 @@ Seite in Safari öffnen → Teilen → **Zum Home-Bildschirm**. Dann startet sie
 | `js/core.js` | Analyse-Kern: Schritte, Winkel, Kennwerte, Orientierungswerte |
 | `js/analysis.js` | Analyse-Ansicht: Video, Skelett, Kurven, Export |
 | `js/app.js` | Anmeldung, Kund:innen, Termine, Speichern |
-| `supabase/schema.sql` | Tabellen, Zugriffsregeln, Speicher |
+| `supabase/schema.sql` | Tabellen, Zugriffsregeln, Speicher (Neuinstallation) |
+| `supabase/update-2026-12.sql` | Update für bestehende Installationen: Sicherheit, Tabelle für den Sturzrisiko-Check |
+| `js/livecam.js`, `js/livemetrics.js`, `js/live.js` | Live-Kamera, Kadenz in Echtzeit, Metronom |
+| `js/falltest.js` | Sturzrisiko-Check |
+| `fonts/` | Schriften lokal (kein Abruf bei Google) |
 | `mp/` | MediaPipe Pose (Apache-2.0-Lizenz, Google) |
 | `lib/` | supabase-js (MIT-Lizenz) |
