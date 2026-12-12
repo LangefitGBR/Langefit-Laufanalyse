@@ -22,6 +22,9 @@ const EX={
  split:{t:"Bulgarian Split Squats",d:"3× 8 pro Seite, schwächere Seite zuerst",c:"Kontrolliert absenken, Knie stabil über dem Fuß."},
  hops:{t:"Einbeinige Sprünge",d:"3× 10 pro Seite",c:"Leise und stabil landen; beide Seiten vergleichen."},
  spanish:{t:"Exzentrische Kniebeugen",d:"3× 10, 3 Sekunden absenken",c:"Langsam nach unten, Kraft für die Landephase aufbauen."},
+ tandem:{t:"Tandemstand",d:"3× 30 Sekunden pro Seite, täglich",c:"Füße hintereinander wie auf einer Linie, anfangs mit Halt an der Arbeitsplatte."},
+ sts:{t:"Aufstehen vom Stuhl ohne Hände",d:"3× 10, 3× pro Woche",c:"Zügig aufstehen, langsam und kontrolliert wieder hinsetzen."},
+ tandemwalk:{t:"Seiltänzergang",d:"4× 10 Schritte, täglich",c:"An der Wand entlang, die Ferse direkt vor die Zehen des anderen Fußes setzen."},
  calf:{t:"Einbeiniges Wadenheben",d:"3× 15 pro Seite",c:"Ganz hoch, langsam ab."}
 };
 const EXPL={
@@ -68,6 +71,7 @@ function findings(mode,sums){
   if(lo(front.sw,RF("sw"))||hi(front.cross,RF("cross")))F.push({id:"cross",t:"Füße landen eng oder über der Mitte",w:"Deine Füße landen sehr nah an oder über der Körpermitte. Das bringt Becken und Knie unter Spannung.",ex:["line","monster"]})}
  const asym=any(all,s=>hi(s.sym,R("sym")))||(sums.sideR&&sums.sideL&&Number.isFinite(sums.sideR.ct)&&Number.isFinite(sums.sideL.ct)&&Math.abs(sums.sideR.ct-sums.sideL.ct)/((sums.sideR.ct+sums.sideL.ct)/2)*100>5);
  if(asym)F.push({id:"asym",t:"Unterschied zwischen rechts und links",w:"Ein Bein bleibt deutlich länger am Boden als das andere. Einbeiniges Kraft- und Sprungtraining gleicht das aus.",ex:["hops","split"]});
+ if(!run&&window.GaitSafety){const g=GaitSafety.assess(sums);if(g.level=="r"||g.bad)F.push({id:"gait",t:"Hinweise auf einen unsicheren Gang",w:"Mehrere Gangmerkmale wie Tempo, Gleichmäßigkeit oder Spur sprechen für ein unsicheres Gleichgewicht. Kraft- und Gleichgewichtstraining senkt das Sturzrisiko nachweislich.",ex:["sts","tandem","tandemwalk","calf","balance"]})}
  return F}
 window.Advice={EX,EXPL,findings};
 })();

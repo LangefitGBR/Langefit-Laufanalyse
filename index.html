@@ -13,9 +13,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=9">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css?v=10">
 </head>
 <body>
 
@@ -32,12 +31,14 @@
       <div class="acts" id="actClient" hidden>
         <button class="btn" id="newRun">Neuer Termin: Laufen</button>
         <button class="btn ghost" id="newWalk">Gehen</button>
+        <button class="btn ghost" id="liveBtnClient">Live-Feedback</button>
       </div>
       <div class="acts" id="actSession" hidden>
         <div class="seg" role="group" aria-label="Bewegungsart">
           <button id="mRun" aria-pressed="true">Laufen</button>
           <button id="mWalk" aria-pressed="false">Gehen</button>
         </div>
+        <button class="btn" id="liveBtnSession">Live-Feedback</button>
         <label class="btn" for="rec" style="display:inline-flex;align-items:center">Video aufnehmen</label>
         <input id="rec" type="file" accept="video/*" capture="environment" hidden>
         <label class="btn ghost" for="file" style="display:inline-flex;align-items:center">Video wählen</label>
@@ -193,6 +194,14 @@
   </div>
 </section>
 
+<section class="band" id="gsBand" hidden style="padding-top:8px">
+  <div class="wrap">
+    <h2>Gangsicherheit</h2>
+    <p class="small muted" style="margin-top:-6px">Einordnung der gemessenen Gangwerte nach Merkmalen, die in Studien mit Stürzen zusammenhängen. Kein standardisierter Sturztest; je mehr Ansichten aufgenommen sind, desto vollständiger.</p>
+    <div id="gs"></div>
+  </div>
+</section>
+
 <section class="band" style="padding-top:8px">
   <div class="wrap">
     <h2>Auffälligkeiten und Übungen</h2>
@@ -233,6 +242,26 @@
 </section>
 </div>
 
+<div class="live" id="live" hidden role="dialog" aria-modal="true" aria-labelledby="liveT">
+  <div class="live-top">
+    <div><h2 id="liveT">Live-Feedback</h2><span class="small muted">Tablet ruhig aufstellen, ganzer Körper mit Füßen im Bild. Es wird nichts aufgezeichnet.</span></div>
+    <button class="btn" id="liveClose">Schließen</button>
+  </div>
+  <div class="live-main">
+    <div class="stage live-stage"><video id="liveVid" playsinline muted hidden></video><canvas id="liveCv"></canvas><div class="over" id="liveOver"><div id="liveOvT">Kamera wird gestartet …</div></div></div>
+    <aside class="panel live-side">
+      <div class="live-big"><span class="small muted">Kadenz</span><b id="liveCad">–</b><span class="small muted">Schritte pro Minute</span></div>
+      <div class="live-state" id="liveState" role="status"></div>
+      <div class="live-tgt"><span class="small muted">Zieltakt</span><button class="btn" id="liveMinus" aria-label="Zieltakt verringern">−</button><b id="liveTgt">170</b><button class="btn" id="livePlus" aria-label="Zieltakt erhöhen">+</button></div>
+      <div class="ctl"><button class="btn" id="liveSet5">Aktuell + 5 %</button><button class="btn pri" id="liveMetro" aria-pressed="false">Metronom an</button></div>
+      <svg id="liveSpark" class="live-spark" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="small muted" id="liveStats"></div>
+      <div class="ctl"><button class="btn" id="liveFlip">Kamera wechseln</button><button class="btn" id="liveReset">Neu starten</button><button class="btn" id="liveNote" hidden>In Notiz übernehmen</button></div>
+      <p class="small muted">Tipp: „Aktuell + 5 %“ antippen und das Metronom einschalten. Grün heißt: Schritte passen zum Takt.</p>
+    </aside>
+  </div>
+</div>
+
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgT">
   <div class="box">
     <h2 id="dlgT" style="font-size:26px">Bestätigen</h2>
@@ -245,16 +274,20 @@
   <div class="wrap small muted">Laufschule Langefit · Videos und Messwerte liegen in der Datenbank der Laufschule (Supabase, EU-Rechenzentrum) und sind nur für angemeldete Teammitglieder sichtbar.</div>
 </footer>
 
-<script src="config.js?v=9"></script>
-<script src="lib/supabase.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="lib/supabase.js?v=10"></script>
 <script src="mp/pose.js"></script>
-<script src="js/core.js?v=9"></script>
-<script src="js/skel.js?v=9"></script>
-<script src="js/advice.js?v=9"></script>
-<script src="js/report.js?v=9"></script>
-<script src="js/plan.js?v=9"></script>
-<script src="js/analysis.js?v=9"></script>
-<script src="js/compare.js?v=9"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/core.js?v=10"></script>
+<script src="js/skel.js?v=10"></script>
+<script src="js/gaitsafety.js?v=10"></script>
+<script src="js/advice.js?v=10"></script>
+<script src="js/report.js?v=10"></script>
+<script src="js/plan.js?v=10"></script>
+<script src="js/analysis.js?v=10"></script>
+<script src="js/compare.js?v=10"></script>
+<script src="js/livemetrics.js?v=10"></script>
+<script src="js/livecam.js?v=10"></script>
+<script src="js/live.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>
