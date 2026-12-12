@@ -84,6 +84,11 @@ function analyze(frames,o){
  const by=(s,k)=>med(steps.filter(x=>x.side==s).map(x=>x[k])),all=k=>med(steps.map(x=>x[k]));
  const ctL=by("L","ct"),ctR=by("R","ct");
  const sum={cad:60/st,ct:all("ct"),osc,sym:o.near?NaN:Math.abs(ctL-ctR)/((ctL+ctR)/2)*100,ctL,ctR,dur:ser[n-1].t-ser[0].t,t0:ser[0].t};
+ /* Gleichmäßigkeit: Schwankung der Doppelschrittzeit (gleicher Fuß zu gleichem Fuß) in %, je Seite auf den eigenen Mittelwert bezogen.
+    Lücken (verpasste Bodenkontakte) werden ausgelassen; erst ab 6 Doppelschritten berechnet. */
+ {const dev=[];for(const s of SIDES){const iv=segs[s].filter(g=>g[0]>0).map(g=>ser[g[0]].t).map((t,i,a)=>i?t-a[i-1]:NaN).slice(1);const m=med(iv);const ok=iv.filter(x=>x>m*.6&&x<m*1.5);
+   if(ok.length>=3){const mu=ok.reduce((a,b)=>a+b,0)/ok.length;for(const x of ok)dev.push((x-mu)/mu)}}
+  sum.cvStride=dev.length>=6?Math.sqrt(dev.reduce((a,b)=>a+b*b,0)/(dev.length-1))*100:NaN}
  sum.flight=o.mode=="run"?st*1000-sum.ct:NaN;
  if(side){const strikes=steps.map(x=>x.strike);Object.assign(sum,{kIC:all("kIC"),kSt:all("kSt"),kSw:med([...swing.L,...swing.R]),trunk:med(ser.map(r=>r.trunk)),shank:all("shank"),over:all("over"),strike:["Rückfuß","Mittelfuß","Vorfuß"].map(k=>[k,strikes.filter(x=>x==k).length]).sort((a,b)=>b[1]-a[1])[0][0],aL:by("L","kIC"),aR:by("R","kIC")})}
  else Object.assign(sum,{fppa:all("fppa"),drop:all("drop"),lean:all("lean"),sw:by("L","lat")+by("R","lat"),cross:steps.filter(x=>x.lat<0).length/Math.max(1,steps.length)*100,aL:by("L","fppa"),aR:by("R","fppa"),dL:by("L","drop"),dR:by("R","drop")});
