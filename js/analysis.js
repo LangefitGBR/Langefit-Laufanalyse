@@ -240,7 +240,7 @@ window.Ana={VN,bv,f0,esc,
  setSavedFlag(view){V[view].saved=true;renderTabs()},
  has(view){return hasVid(V[view])},
  busy(){return st.busy},
- /* Erkennungsmodell für Live-Funktionen (Live-Feedback, Gehtest) mitbenutzen, solange keine Video-Auswertung läuft */
+ /* Erkennungsmodell für Live-Feedback mitbenutzen, solange keine Video-Auswertung läuft */
  async livePose(cb){if(st.busy)throw new Error("Gerade läuft noch eine Video-Auswertung. Bitte kurz warten.");const p=await getPose();if(acc!=1)p.setOptions({modelComplexity:1});poseCb=cb;return p},
  releasePose(cb){if(!cb||poseCb===cb)poseCb=null},
  setMode(m){setMode(m,true)},pack:packFrames,

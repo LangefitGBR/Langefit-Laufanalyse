@@ -32,7 +32,6 @@
         <button class="btn" id="newRun">Neuer Termin: Laufen</button>
         <button class="btn ghost" id="newWalk">Gehen</button>
         <button class="btn ghost" id="liveBtnClient">Live-Feedback</button>
-        <button class="btn ghost" id="fallBtn">Sturzrisiko-Check</button>
       </div>
       <div class="acts" id="actSession" hidden>
         <div class="seg" role="group" aria-label="Bewegungsart">
@@ -107,8 +106,6 @@
       <div class="ctl" style="margin:0 0 6px"><button class="btn pri" id="cmpGo" disabled>Vorher-nachher vergleichen</button><span class="small muted" id="cmpHint">Zwei Termine anhaken</span></div>
       <div class="scroll"><table class="sess"><thead><tr><th></th><th>Datum</th><th>Art</th><th>Videos</th><th>Tempo</th><th>Kadenz</th><th>Schrittlänge</th><th>Knie Aufsatz R / L</th><th>Knie innen R / L</th><th>Becken R / L</th></tr></thead><tbody id="sessRows"></tbody></table></div>
       <p class="muted small" id="sessEmpty" hidden>Noch keine Termine. Oben „Neuer Termin“ antippen.</p>
-      <h2 style="margin-top:28px">Sturzrisiko-Check</h2>
-      <div id="ftHist"><p class="muted small">Noch kein Check. Oben „Sturzrisiko-Check“ antippen.</p></div>
     </section>
   </div>
 </main>
@@ -140,73 +137,6 @@
       </div>
       <div class="ctl"><button class="btn pri" id="cmpRep">Vergleichsbericht für Kund:in</button><span class="msg" id="cmpMsg" role="status"></span></div>
     </div>
-  </div>
-</main>
-
-<!-- Sturzrisiko-Check (Gehtest) -->
-<main class="band" id="scrFall" hidden>
-  <div class="wrap fall">
-    <section>
-      <p class="lead">Kurzes Screening nach dem STEADI-Programm der US-Gesundheitsbehörde CDC: drei Fragen und drei kurze Tests, zusammen etwa 10 Minuten. Bei allen Tests direkt neben der Person stehen und sichern.</p>
-      <div class="who ft-who">
-        <label class="fld"><span>Datum</span><input type="date" id="ftDate"></label>
-        <label class="fld"><span>Alter (Jahre)</span><input id="ftAge" type="number" min="18" max="110" inputmode="numeric"></label>
-        <label class="fld"><span>Geschlecht (für Normwerte)</span><select id="ftSex"><option value="">bitte wählen</option><option value="w">weiblich</option><option value="m">männlich</option></select></label>
-      </div>
-
-      <div class="ft-card">
-        <h2>1. Drei Fragen</h2>
-        <label class="ft-chk"><input type="checkbox" id="ftQ1"><span>Ist in den letzten 12 Monaten gestürzt</span></label>
-        <label class="ft-chk"><input type="checkbox" id="ftQ2"><span>Fühlt sich beim Stehen oder Gehen unsicher</span></label>
-        <label class="ft-chk"><input type="checkbox" id="ftQ3"><span>Hat Angst zu stürzen</span></label>
-      </div>
-
-      <div class="ft-card">
-        <h2>2. Aufstehen und Gehen (Timed Up and Go)</h2>
-        <p class="small muted">Aus dem Sitzen aufstehen, 3 Meter in normalem Tempo bis zur Markierung gehen, umdrehen, zurückgehen, wieder hinsetzen. Zeit läuft ab „Los“ bis zum Hinsetzen. Gewohnte Schuhe, Gehhilfe erlaubt.</p>
-        <div class="ft-row"><b class="ft-clock" id="tugClock">0,0 s</b><button class="btn pri ft-go" id="tugGo">Start</button>
-          <label class="fld ft-in"><span>Zeit (s)</span><input id="ftTug" type="text" inputmode="decimal" autocomplete="off"></label></div>
-        <div class="ft-res" id="tugRes"></div>
-      </div>
-
-      <div class="ft-card">
-        <h2>3. 30-Sekunden-Aufstehtest</h2>
-        <p class="small muted">Stuhl ohne Armlehnen an die Wand. Arme vor der Brust kreuzen. So oft wie möglich ganz aufstehen und wieder hinsetzen. Gezählt wird jedes vollständige Aufstehen; wer nur mit den Armen hochkommt, bekommt 0.</p>
-        <div class="ft-row"><b class="ft-clock" id="chClock">30 s</b><button class="btn pri ft-go" id="chGo">Start</button>
-          <button class="btn ft-tap" id="chTap" aria-label="Einmal aufgestanden">+1</button><button class="btn" id="chMinus" aria-label="Eins abziehen">−1</button>
-          <label class="fld ft-in"><span>Anzahl</span><input id="ftChair" type="number" min="0" max="60" inputmode="numeric"></label></div>
-        <label class="ft-chk"><input type="checkbox" id="chCam"><span>Kamera zählt mit (Tablet seitlich aufstellen, ganzer Körper im Bild)</span></label>
-        <div class="stage ft-cam" id="chStage" hidden><video id="chVid" playsinline muted hidden></video><canvas id="chCv"></canvas><div class="over" id="chOver"><div id="chOvT"></div></div></div>
-        <div class="ft-res" id="chRes"></div>
-      </div>
-
-      <div class="ft-card">
-        <h2>4. Gleichgewicht in vier Stufen</h2>
-        <p class="small muted">Jede Stellung 10 Sekunden ohne Festhalten. Erst zur nächsten Stufe, wenn die vorige geklappt hat.</p>
-        <div class="ft-bal" id="balRows"></div>
-        <div class="ft-res" id="balRes"></div>
-      </div>
-
-      <div class="ft-card">
-        <h2>5. Gehtempo über 4 Meter <span class="small muted" style="display:inline;font-family:Barlow,sans-serif;font-weight:500">(optional)</span></h2>
-        <p class="small muted">Mit etwas Anlauf in gewohntem Tempo gehen; gemessen wird die Zeit für die 4 Meter dazwischen.</p>
-        <div class="ft-row"><b class="ft-clock" id="wkClock">0,0 s</b><button class="btn pri ft-go" id="wkGo">Start</button>
-          <label class="fld ft-in"><span>Zeit (s)</span><input id="ftWalk" type="text" inputmode="decimal" autocomplete="off"></label></div>
-        <div class="ft-res" id="wkRes"></div>
-      </div>
-    </section>
-
-    <aside class="panel ft-side" aria-label="Ergebnis">
-      <h2>Ergebnis</h2>
-      <div id="ftLevel" class="ft-level"></div>
-      <ul class="ft-list" id="ftList"></ul>
-      <h3 class="ft-h3">Übungen für zu Hause</h3>
-      <div id="ftEx" class="small"></div>
-      <label class="fld" style="margin-top:14px"><span>Notiz</span><textarea id="ftNote" placeholder="z. B. Gehhilfe, Medikamente laut Kund:in, Ziele"></textarea></label>
-      <div class="ctl"><button class="btn pri" id="ftSave">Speichern</button><button class="btn" id="ftRep">Bericht für Kund:in</button><button class="btn danger" id="ftDel" hidden>Löschen</button></div>
-      <div class="msg" id="ftMsg" role="status"></div>
-      <p class="small muted">Screening, keine Diagnose. Wer im letzten Jahr gestürzt ist oder bei den Tests auffällt, sollte das zusätzlich ärztlich abklären lassen.</p>
-    </aside>
   </div>
 </main>
 
@@ -349,7 +279,6 @@
 <script src="js/livemetrics.js?v=10"></script>
 <script src="js/livecam.js?v=10"></script>
 <script src="js/live.js?v=10"></script>
-<script src="js/falltest.js?v=10"></script>
 <script src="js/app.js?v=10"></script>
 </body>
 </html>

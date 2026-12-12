@@ -1,5 +1,5 @@
 /* Live-Kamera mit Skelett in Echtzeit.
-   Gemeinsam genutzt vom Live-Feedback auf dem Laufband (live.js) und vom Sturzrisiko-Check (falltest.js).
+   Wird vom Live-Feedback auf dem Laufband (live.js) genutzt.
    Das Bild bleibt auf dem Tablet: die Erkennung läuft im Browser, es wird nichts aufgezeichnet oder hochgeladen. */
 (function(){
 const I={sh:[11,12],hip:[23,24],kn:[25,26],an:[27,28],he:[29,30],to:[31,32],el:[13,14],wr:[15,16]};

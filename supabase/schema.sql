@@ -111,23 +111,6 @@ drop policy if exists "team löscht Dateien" on storage.objects;
 create policy "team löscht Dateien" on storage.objects for delete to authenticated
   using (bucket_id = 'analysen' and (select public.is_team()));
 
--- 6b. Sturzrisiko-Check (Gehtest)
-create table if not exists public.fall_tests (
-  id uuid primary key default gen_random_uuid(),
-  client_id uuid not null references public.clients(id) on delete cascade,
-  test_date date not null default current_date,
-  results jsonb not null default '{}'::jsonb,
-  note text,
-  created_at timestamptz not null default now(),
-  created_by uuid default auth.uid()
-);
-create index if not exists fall_tests_client_idx on public.fall_tests(client_id, test_date desc);
-alter table public.fall_tests enable row level security;
-drop policy if exists "team fall_tests" on public.fall_tests;
-create policy "team fall_tests" on public.fall_tests for all to authenticated using ((select public.is_team())) with check ((select public.is_team()));
-revoke all on public.fall_tests from anon;
-grant select, insert, update, delete on public.fall_tests to authenticated;
-
 -- 7. Erstes Teammitglied: hier die eigene E-Mail-Adresse eintragen
 insert into public.team_members (email, name)
 values ('DEINE-EMAIL@example.com', 'Inhaber:in')

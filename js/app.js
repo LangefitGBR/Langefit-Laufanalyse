@@ -6,7 +6,7 @@ const BUCKET="analysen",MAXMB=CFG.maxVideoMB||50;
 const needPw=/type=(invite|recovery)/.test(location.hash);
 const sb=DEMO?null:supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,team=false,teamErr="",ctx=null,clients=[],pending=0,inited=false;
-const SCR=["scrLogin","scrClients","scrClient","scrSession","scrCompare","scrFall"],ACT=["actClients","actClient","actSession"];
+const SCR=["scrLogin","scrClients","scrClient","scrSession","scrCompare"],ACT=["actClients","actClient","actSession"];
 function show(scr,act){for(const s of SCR)$("#"+s).hidden=s!=scr;for(const a of ACT)$("#"+a).hidden=a!=act;window.scrollTo(0,0)}
 function crumbs(parts){const c=$("#crumbs");c.textContent="";parts.forEach((p,i)=>{if(i)c.append(" / ");if(p.href){const a=document.createElement("a");a.className="crumb";a.href=p.href;a.textContent=p.t;c.append(a)}else c.append(p.t)})}
 function saveState(t,cls){const e=$("#saveState");e.textContent=t||"";e.className="save "+(cls||"")}
@@ -55,10 +55,10 @@ const avg=a=>{a=a.filter(Number.isFinite);return a.length?a.reduce((x,y)=>x+y,0)
 function sumOf(s,v){const a=(s.analyses||[]).find(x=>x.view==v);return a&&a.summary||null}
 function frontOf(s){return sumOf(s,"back")||sumOf(s,"front")}
 async function routeClient(id){show("scrClient","actClient");cmpSel=[];cmpUpdate();crumbs([{t:"Kund:innen",href:"#kunden"}]);saveState("");
- if(id=="neu"){cur={id:null,name:"",height_cm:null,birth_year:null,notes:""};fillClient();$("#title").textContent="Neue Person";$("#actClient").hidden=true;$("#clDelete").hidden=true;$("#trend").innerHTML="";$("#sessRows").innerHTML="";$("#sessEmpty").hidden=false;$("#sessEmpty").textContent="Erst speichern, dann können Termine angelegt werden.";$("#ftHist").innerHTML="";$("#clName").focus();return}
+ if(id=="neu"){cur={id:null,name:"",height_cm:null,birth_year:null,notes:""};fillClient();$("#title").textContent="Neue Person";$("#actClient").hidden=true;$("#clDelete").hidden=true;$("#trend").innerHTML="";$("#sessRows").innerHTML="";$("#sessEmpty").hidden=false;$("#sessEmpty").textContent="Erst speichern, dann können Termine angelegt werden.";$("#clName").focus();return}
  try{cur=await q(sb.from("clients").select("*").eq("id",id).single());fillClient();$("#title").textContent=cur.name;$("#clDelete").hidden=false;
   const ses=await q(sb.from("sessions").select("id,session_date,mode,note,created_at,analyses(view,summary,video_path,frames_path)").eq("client_id",id).order("session_date",{ascending:false}).order("created_at",{ascending:false}));
-  cur.sessions=ses;renderSessions(ses);window.FallTest&&FallTest.history(id)}catch(e){fail(e,"Profil konnte nicht geladen werden")}}
+  cur.sessions=ses;renderSessions(ses)}catch(e){fail(e,"Profil konnte nicht geladen werden")}}
 function fillClient(){$("#clName").value=cur.name||"";$("#clHeight").value=cur.height_cm||"";$("#clBirth").value=cur.birth_year||"";$("#clNotes").value=cur.notes||""}
 function renderSessions(ses){
  const tags={sideR:"SR",sideL:"SL",front:"V",back:"H"};
@@ -76,7 +76,7 @@ $("#clForm").onsubmit=async e=>{e.preventDefault();const row={name:$("#clName").
 $("#clDelete").onclick=()=>ask("Person löschen?","„"+cur.name+"“ mit allen Terminen, Videos und Messwerten endgültig löschen?","Endgültig löschen",async()=>{
  try{saveState("Wird gelöscht …");const paths=(cur.sessions||[]).flatMap(s=>(s.analyses||[]).flatMap(a=>[a.video_path,a.frames_path])).filter(Boolean);if(paths.length)await sb.storage.from(BUCKET).remove(paths);
   await q(sb.from("clients").delete().eq("id",cur.id));saveState("Gelöscht","ok");location.hash="#kunden"}catch(e){fail(e,"Löschen fehlgeschlagen")}});
-$("#newRun").onclick=()=>{location.hash="#neu/"+cur.id+"/run"};$("#fallBtn").onclick=()=>{location.hash="#gehtest/"+cur.id+"/neu"};$("#newWalk").onclick=()=>{location.hash="#neu/"+cur.id+"/walk"};
+$("#newRun").onclick=()=>{location.hash="#neu/"+cur.id+"/run"};$("#newWalk").onclick=()=>{location.hash="#neu/"+cur.id+"/walk"};
 
 /* ---------- Termin ---------- */
 function sessionHeader(){crumbs([{t:"Kund:innen",href:"#kunden"},{t:ctx.client.name,href:"#kunde/"+ctx.client.id}]);$("#title").textContent=(ctx.mode=="walk"?"Ganganalyse":"Laufanalyse")+" "+dDE(ctx.date)}
@@ -149,10 +149,7 @@ async function route(){
  if(a=="termin"&&b)return routeSession(b);
  if(a=="neu"&&b)return routeNew(b,c);
  if(a=="vergleich"&&b&&c)return routeCompare(b,c);
- if(a=="gehtest"&&b&&window.FallTest){show("scrFall");return FallTest.open(b,c||"neu")}
  return routeClients()}
-/* Zugang zur Datenbank und zu Hilfsfunktionen für weitere Module (Sturzrisiko-Check) */
-window.AppDB={sb:()=>sb,q,crumbs,saveState,ask,fail,today,dDE,pending:d=>{pending+=d}};
 window.addEventListener("hashchange",route);
 function start(){if(DEMO){$("#demoBanner").hidden=false;A.demo();route()}}
 async function afterAuth(){team=false;

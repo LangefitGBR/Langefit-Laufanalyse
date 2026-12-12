@@ -25,18 +25,5 @@ function cadence(opt){opt=opt||{};const WIN=opt.win||6000,BUF=opt.buf||8000;
   state(t){return{cadence:shown,first,steps:count,moving:sig.length>=10&&pct(sig.map(x=>x[1]),.9)>.04,seen:t-last<1500}},
   reset(){sig=[];steps=[];up=false;shown=NaN;first=NaN;count=0;last=0}}}
 
-/* Aufstehtest: Abstand Knie–Hüfte in der Senkrechten, geteilt durch die Unterschenkellänge.
-   Sitzend ist der Oberschenkel waagerecht (Wert klein), stehend senkrecht (Wert um 1).
-   Ein Wechsel von „sitzt“ zu „steht“ zählt als einmal Aufstehen. */
-function chairStands(){let lo=Infinity,hi=-Infinity,stand=true,last=-1e9,n=0;
- return{
-  push(f,t){if(!f||!f.ok)return null;const sh=s=>d(f[s].kn,f[s].an)||1;
-   const v=((f.L.kn.y-f.L.hip.y)/sh("L")+(f.R.kn.y-f.R.hip.y)/sh("R"))/2;
-   lo=Math.min(lo,v);hi=Math.max(hi,v);const rg=hi-lo,top=rg>.35?lo+.72*rg:.75,bot=rg>.35?lo+.35*rg:.4;
-   let rose=false;if(stand&&v<bot)stand=false;else if(!stand&&v>top){stand=true;if(t-last>500){last=t;n++;rose=true}}
-   return{value:v,standing:stand,rose,count:n}},
-  reset(){lo=Infinity;hi=-Infinity;stand=true;last=-1e9;n=0},
-  count:()=>n}}
-
-return{cadence,chairStands}})();
+return{cadence}})();
 if(typeof module!=="undefined")module.exports=LiveMetrics;

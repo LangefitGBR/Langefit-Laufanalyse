@@ -2,12 +2,11 @@
 -- Einmal komplett im Supabase "SQL Editor" einfügen und auf "Run" klicken.
 -- Kann gefahrlos mehrfach ausgeführt werden. Bestehende Kund:innen, Termine und Videos bleiben unverändert.
 --
--- Teil A: Sicherheit nachschärfen (Ergebnis des Sicherheits-Checks)
--- Teil B: Neue Tabelle für den Sturzrisiko-Check (Gehtest)
+-- Sicherheit nachschärfen (Ergebnis des Sicherheits-Checks).
 
 
 -- =====================================================================
--- Teil A: Sicherheit
+-- Sicherheit
 -- =====================================================================
 
 -- A1. Teamprüfung über die bestätigte Anmeldung statt nur über die E-Mail im Login-Token.
@@ -53,29 +52,6 @@ update storage.buckets
 set file_size_limit = 52428800,
     allowed_mime_types = array['video/*', 'application/json']
 where id = 'analysen';
-
-
--- =====================================================================
--- Teil B: Sturzrisiko-Check (Gehtest)
--- =====================================================================
-
-create table if not exists public.fall_tests (
-  id uuid primary key default gen_random_uuid(),
-  client_id uuid not null references public.clients(id) on delete cascade,
-  test_date date not null default current_date,
-  results jsonb not null default '{}'::jsonb,
-  note text,
-  created_at timestamptz not null default now(),
-  created_by uuid default auth.uid()
-);
-create index if not exists fall_tests_client_idx on public.fall_tests(client_id, test_date desc);
-
-alter table public.fall_tests enable row level security;
-drop policy if exists "team fall_tests" on public.fall_tests;
-create policy "team fall_tests" on public.fall_tests for all to authenticated using ((select public.is_team())) with check ((select public.is_team()));
-
-revoke all on public.fall_tests from anon;
-grant select, insert, update, delete on public.fall_tests to authenticated;
 
 
 -- Kontrolle: sollte eine Zeile pro Tabelle mit "true" zeigen
