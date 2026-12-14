@@ -188,3 +188,6 @@ th{color:#9a6a4c}
 .gs-why{margin-top:4px}
 .gs-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
 .gs-dot.g{background:var(--ok)}.gs-dot.y{background:#d08a1a}.gs-dot.r{background:#c2410c}.gs-dot.n{background:#c9c6c0}
+
+.fstep{min-width:48px;padding:0;font-size:18px}
+.btn.on{border-color:var(--tar);background:var(--tar);color:#fff}

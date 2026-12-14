@@ -40,6 +40,12 @@ Seite in Safari öffnen → Teilen → **Zum Home-Bildschirm**. Dann startet sie
 3. Ansicht wählen (Seite rechts, Seite links, Vorne, Hinten) → **Video aufnehmen**. Erkennung und Speichern laufen automatisch.
 4. Notiz schreiben, Bericht herunterladen. Im Profil erscheint der Termin mit Verlauf.
 
+## Einzelbild und Hilfslinien
+Unter dem Video gehen ◀ und ▶ genau ein Bild zurück oder vor (auch im Vorher-nachher-Vergleich; am Laptop auch mit den Pfeiltasten). „Hilfslinien“ antippen: kurz ins Bild tippen zeichnet eine Senkrechte durch den Punkt, Ziehen zeichnet eine Linie und zeigt ihren Winkel zur Senkrechten. „Linien löschen“ entfernt alle Linien.
+
+## Kundenbericht
+Ob die Buttons „Kundenbericht“ und „Vergleichsbericht für Kund:in“ erscheinen, steuert `kundenbericht` in `config.js` (`true` = anzeigen, `false` = ausblenden).
+
 ## Live-Feedback
 Im Kundenprofil oder im Termin „Live-Feedback“ antippen. Das Tablet zeigt das Skelett in Echtzeit und misst die Kadenz (Schritte pro Minute), von der Seite, von vorne oder von hinten. Mit „Aktuell + 5 %“ und „Metronom an“ gibt ein Klick den Takt für das Kadenz-Training vor; grün heißt: Schritte passen zum Takt. Im Termin lässt sich das Ergebnis mit „In Notiz übernehmen“ festhalten. Es wird nichts aufgezeichnet oder hochgeladen.
 Für Laufen braucht die Erkennung mindestens etwa 10 Bilder pro Sekunde; schafft das Gerät weniger, zeigt die App das an, statt einen falschen Wert anzuzeigen.

@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/app.css?v=10">
+<link rel="stylesheet" href="css/app.css?v=11">
 </head>
 <body>
 
@@ -127,6 +127,7 @@
       </div>
       <div class="ctl">
         <button class="btn" id="cmpPlay">Pause</button>
+        <button class="btn fstep" id="cmpPrev" aria-label="Ein Bild zurück" title="Ein Bild zurück">◀</button><button class="btn fstep" id="cmpNext" aria-label="Ein Bild vor" title="Ein Bild vor">▶</button>
         <input type="range" id="cmpScrub" min="0" max="1000" value="0" aria-label="Zeitpunkt ab Fußaufsatz">
         <select id="cmpSpeed" class="btn" aria-label="Geschwindigkeit"><option value="1">1×</option><option value="0.5">0,5×</option><option value="0.25" selected>0,25×</option></select>
       </div>
@@ -157,9 +158,11 @@
       </div>
       <div class="ctl">
         <button class="btn" id="play" aria-label="Wiedergabe">Pause</button>
+        <button class="btn fstep" id="fPrev" aria-label="Ein Bild zurück" title="Ein Bild zurück">◀</button><button class="btn fstep" id="fNext" aria-label="Ein Bild vor" title="Ein Bild vor">▶</button>
         <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Zeitpunkt">
         <select id="speed" class="btn" aria-label="Geschwindigkeit"><option value="1">1×</option><option value="0.5">0,5×</option><option value="0.25" selected>0,25×</option></select>
         <button class="btn" id="mark">Winkel messen</button>
+        <button class="btn" id="lines">Hilfslinien</button><button class="btn" id="linesClr" hidden>Linien löschen</button>
         <button class="btn" id="swap" title="Falls die Erkennung links und rechts vertauscht">L/R tauschen</button>
         <button class="btn" id="big">Großansicht</button>
       </div>
@@ -274,20 +277,20 @@
   <div class="wrap small muted">Laufschule Langefit · Videos und Messwerte liegen in der Datenbank der Laufschule (Supabase, EU-Rechenzentrum) und sind nur für angemeldete Teammitglieder sichtbar.</div>
 </footer>
 
-<script src="config.js?v=10"></script>
-<script src="lib/supabase.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="lib/supabase.js?v=11"></script>
 <script src="mp/pose.js"></script>
-<script src="js/core.js?v=10"></script>
-<script src="js/skel.js?v=10"></script>
-<script src="js/gaitsafety.js?v=10"></script>
-<script src="js/advice.js?v=10"></script>
-<script src="js/report.js?v=10"></script>
-<script src="js/plan.js?v=10"></script>
-<script src="js/analysis.js?v=10"></script>
-<script src="js/compare.js?v=10"></script>
-<script src="js/livemetrics.js?v=10"></script>
-<script src="js/livecam.js?v=10"></script>
-<script src="js/live.js?v=10"></script>
-<script src="js/app.js?v=10"></script>
+<script src="js/core.js?v=11"></script>
+<script src="js/skel.js?v=11"></script>
+<script src="js/gaitsafety.js?v=11"></script>
+<script src="js/advice.js?v=11"></script>
+<script src="js/report.js?v=11"></script>
+<script src="js/plan.js?v=11"></script>
+<script src="js/analysis.js?v=11"></script>
+<script src="js/compare.js?v=11"></script>
+<script src="js/livemetrics.js?v=11"></script>
+<script src="js/livecam.js?v=11"></script>
+<script src="js/live.js?v=11"></script>
+<script src="js/app.js?v=11"></script>
 </body>
 </html>

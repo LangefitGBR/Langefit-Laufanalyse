@@ -45,6 +45,8 @@ const setPlay=p=>{playing=p;$("#cmpPlay").textContent=p?"Pause":"Abspielen"};
 $("#cmpPlay").onclick=()=>setPlay(!playing);
 $("#cmpScrub").oninput=e=>{setPlay(false);tau=e.target.value/1000*span();seekBoth()};
 $("#cmpSpeed").onchange=e=>{speed=+e.target.value};
+const cstep=d=>{if(!cur())return;setPlay(false);tau=Math.max(0,Math.min(span(),tau+d/30));seekBoth()};
+$("#cmpPrev").onclick=()=>cstep(-1);$("#cmpNext").onclick=()=>cstep(1);
 for(const v in VN)$("#c-"+v).onclick=()=>{if(C&&C.v[v])setView(v)};
 /* Tabelle */
 const ROWS_SIDE=[["speed","Tempo","km/h",1,null],["stepLen","Schrittlänge","m",2,null],["cad","Kadenz","Schritte/min",0,"cad"],["ct","Bodenkontaktzeit","ms",0,"ct"],["kIC","Kniebeugung beim Aufsatz","°",0,"kIC"],["kSt","Kniebeugung max. Stütz","°",0,"kSt"],["over","Ferse vor Hüfte","cm",0,"over"],["shank","Unterschenkelwinkel","°",1,"shank"],["trunk","Rumpfvorlage","°",1,"trunk"],["osc","Vertikale Oszillation","cm",1,"osc"]];

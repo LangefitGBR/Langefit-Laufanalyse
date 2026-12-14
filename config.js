@@ -7,5 +7,7 @@ window.LANGEFIT_CONFIG = {
   supabaseUrl: "https://sanagslcxxcycglkbwna.supabase.co",
   supabaseAnonKey: "sb_publishable_jJQDR2wg1o3ho2hFqpnCBA_QYXMjBJK",
   // Größte Videodatei, die gespeichert wird (im kostenlosen Supabase-Tarif sind es 50 MB pro Datei)
-  maxVideoMB: 50
+  maxVideoMB: 50,
+  // Kundenbericht und Vergleichsbericht für Kund:innen anzeigen (true) oder vorerst ausblenden (false)
+  kundenbericht: false
 };

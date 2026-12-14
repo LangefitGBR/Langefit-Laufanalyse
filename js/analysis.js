@@ -6,7 +6,7 @@ const POSE_BASE=new URL("mp/",location.href).href;
 const VN={sideR:"Seite rechts",sideL:"Seite links",front:"Vorne",back:"Hinten"},bv=v=>String(v).startsWith("side")?"side":v;
 const EMPTY={frames:[],demo:false,video:null,res:null,swap:false,eswap:false,slow:1,speed:null,name:"",saved:false,url:""};
 const V={};for(const k in VN)V[k]={...EMPTY,frames:LF.synth("run",bv(k)),demo:true};
-const st={mode:"run",view:"sideR",playing:true,speed:.25,t:0,last:performance.now(),marks:[],marking:false,busy:false,height:178,client:"",date:new Date()};
+const st={mode:"run",view:"sideR",playing:true,speed:.25,t:0,last:performance.now(),marks:[],marking:false,lines:[],lining:false,drag:null,busy:false,height:178,client:"",date:new Date()};
 const H=()=>window.AnaHooks||{};
 const vw=()=>V[st.view],isSide=()=>bv(st.view)=="side";
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -100,6 +100,7 @@ function draw(){
  }
  for(const [i,m] of st.marks.entries()){const[x,y]=P(m);ctx.fillStyle="#ffd84d";ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fill();if(i){const[px,py]=P(st.marks[i-1]);ctx.strokeStyle="#ffd84d";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x,y);ctx.stroke()}}
  if(st.marks.length==3){const[x,y]=P(st.marks[1]);ctx.font="700 18px Barlow,sans-serif";ctx.lineWidth=4;ctx.strokeStyle="rgba(20,21,24,.9)";ctx.fillStyle="#ffd84d";label(f0(LF.ang3(...st.marks),1)+"°",x+14,y-12)}
+ drawLines(P,Hh);
 }
 function setRead(k){const r=vw().res,tt=st.t/slowK(st.view),on=sd=>r&&r.segs[sd].some(([a,b])=>r.ser[a].t<=tt&&tt<=r.ser[b].t);
  const c=on("R")?"Rechts":on("L")?"Links":r&&r.near?"Nein":st.mode=="run"?"Flug":"Beide";
@@ -121,7 +122,7 @@ $("#play").onclick=()=>setPlay(!st.playing);
 $("#scrub").oninput=e=>{setPlay(false);st.t=e.target.value/1000*dur();if(vw().video)vw().video.currentTime=st.t};
 $("#speed").onchange=e=>{st.speed=+e.target.value};
 /* Ansichten */
-function setView(v){if(st.busy||v==st.view)return;if(vw().video)vw().video.pause();st.view=v;st.marks=[];st.t=vw().video?vw().video.currentTime:0;lastRead="";renderAll()}
+function setView(v){if(st.busy||v==st.view)return;if(vw().video)vw().video.pause();st.view=v;st.marks=[];st.lines=[];showClr();st.t=vw().video?vw().video.currentTime:0;lastRead="";renderAll()}
 for(const v in VN)$("#v-"+v).onclick=()=>setView(v);
 $("#swap").onclick=()=>{if(!hasVid(vw()))return;vw().swap=!vw().swap;compute(st.view);renderAll();say(vw().swap?"Links und rechts sind für diese Ansicht getauscht.":"Seiten wieder wie erkannt.");H().onSettings&&H().onSettings(st.view)};
 const sbox=$("#sbox");
@@ -129,9 +130,34 @@ function setBig(b){sbox.classList.toggle("big",b);$("#big").textContent=b?"Schli
 $("#big").onclick=()=>setBig(!sbox.classList.contains("big"));
 document.addEventListener("keydown",e=>{if(e.key=="Escape"&&sbox.classList.contains("big"))setBig(false)});
 /* Winkel von Hand */
-$("#mark").onclick=()=>{st.marking=!st.marking;st.marks=[];if(st.marking)setPlay(false);$("#mark").textContent=st.marking?"Messung beenden":"Winkel messen";say(st.marking?"Drei Punkte ins Bild tippen, zum Beispiel Hüfte, Knie, Sprunggelenk. Der Winkel am mittleren Punkt wird angezeigt.":"")};
+$("#mark").onclick=()=>{st.marking=!st.marking;if(st.marking)setLineMode(false);st.marks=[];if(st.marking)setPlay(false);$("#mark").textContent=st.marking?"Messung beenden":"Winkel messen";say(st.marking?"Drei Punkte ins Bild tippen, zum Beispiel Hüfte, Knie, Sprunggelenk. Der Winkel am mittleren Punkt wird angezeigt.":"")};
 cv.addEventListener("pointerdown",e=>{if(!st.marking)return;const b=cv.getBoundingClientRect(),F=fit();if(st.marks.length>=3)st.marks=[];st.marks.push({x:(e.clientX-b.left-F.ox)/F.s,y:(e.clientY-b.top-F.oy)/F.s});
  if(st.marks.length==3){const a=LF.ang3(...st.marks);say("Gemessener Winkel: "+f0(a,1)+"° (Abweichung von gerade: "+f0(180-a,1)+"°)")}});
+/* Einzelbild: ein Bild (1/30 s Video) vor oder zurück */
+function stepFrame(d){if(st.busy)return;setPlay(false);const e=dur();if(!(e>0))return;st.t=Math.max(0,Math.min(e,st.t+d/30));const o=vw();if(o.video)o.video.currentTime=st.t;$("#scrub").value=Math.round(st.t/Math.max(.01,e)*1000)}
+$("#fPrev").onclick=()=>stepFrame(-1);$("#fNext").onclick=()=>stepFrame(1);
+document.addEventListener("keydown",e=>{if(!active()||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||""))return;if(e.key=="ArrowLeft"){stepFrame(-1);e.preventDefault()}else if(e.key=="ArrowRight"){stepFrame(1);e.preventDefault()}});
+/* Hilfslinien: kurz tippen = Senkrechte durch den Punkt, ziehen = Linie mit Winkel zur Senkrechten */
+function showClr(){$("#linesClr").hidden=!st.lines.length}
+function setLineMode(on){st.lining=on;st.drag=null;$("#lines").textContent=on?"Linien fertig":"Hilfslinien";$("#lines").classList.toggle("on",on);cv.style.touchAction=on?"none":"";
+ if(on){st.marking=false;st.marks=[];$("#mark").textContent="Winkel messen";setPlay(false);say("Kurz tippen: senkrechte Linie durch den Punkt. Ziehen: Linie mit Winkel zur Senkrechten. Linien bleiben beim Abspielen stehen.")}else say("")}
+$("#lines").onclick=()=>setLineMode(!st.lining);
+$("#linesClr").onclick=()=>{st.lines=[];st.drag=null;showClr()};
+const vpt=e=>{const b=cv.getBoundingClientRect(),F=fit();return{x:(e.clientX-b.left-F.ox)/F.s,y:(e.clientY-b.top-F.oy)/F.s}};
+cv.addEventListener("pointerdown",e=>{if(!st.lining)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}const p=vpt(e);st.drag={a:p,b:p,id:e.pointerId}});
+cv.addEventListener("pointermove",e=>{if(st.drag&&st.drag.id==e.pointerId)st.drag.b=vpt(e)});
+const endDrag=e=>{const d=st.drag;if(!d||d.id!=e.pointerId)return;st.drag=null;const F=fit(),px=Math.hypot(d.b.x-d.a.x,d.b.y-d.a.y)*F.s;
+ st.lines.push(px<12?{v:true,x:d.a.x}:{a:d.a,b:d.b});showClr()};
+cv.addEventListener("pointerup",endDrag);cv.addEventListener("pointercancel",e=>{if(st.drag&&st.drag.id==e.pointerId)st.drag=null});
+const vertAng=(a,b)=>{const dx=b.x-a.x,dy=b.y-a.y;return Math.atan2(Math.abs(dx),Math.abs(dy))*180/Math.PI};
+function drawLines(P,Hh){const all=st.drag?[...st.lines,{a:st.drag.a,b:st.drag.b,live:true}]:st.lines;if(!all.length)return;
+ ctx.save();ctx.lineCap="round";const o=vw(),light=!(o.video&&o.video.readyState>=2),c=light?"#1588b3":"#2fb3e0",under=light?"rgba(255,255,255,.85)":"rgba(20,21,24,.55)";
+ for(const l of all){ctx.setLineDash(l.v?[10,7]:[]);ctx.strokeStyle=under;ctx.lineWidth=5;
+  const seg=()=>{ctx.beginPath();if(l.v){const[x]=P({x:l.x,y:0});ctx.moveTo(x,0);ctx.lineTo(x,Hh)}else{ctx.moveTo(...P(l.a));ctx.lineTo(...P(l.b))}ctx.stroke()};
+  seg();ctx.strokeStyle=c;ctx.lineWidth=2.5;seg();
+  if(!l.v){ctx.setLineDash([]);const[bx,by]=P(l.b);ctx.fillStyle=c;ctx.beginPath();ctx.arc(bx,by,5,0,7);ctx.fill();const[ax,ay]=P(l.a);ctx.beginPath();ctx.arc(ax,ay,5,0,7);ctx.fill();
+   ctx.font="700 16px Barlow,sans-serif";ctx.lineWidth=4;ctx.strokeStyle=light?"rgba(255,255,255,.95)":"rgba(20,21,24,.9)";ctx.fillStyle=c;label(f0(vertAng(l.a,l.b),1)+"° zur Senkrechten",(ax+bx)/2+12,(ay+by)/2-8)}}
+ ctx.restore()}
 /* Bewegungsart, Eingaben */
 function setMode(m,silent){st.mode=m;for(const v in V)if(V[v].demo)V[v].frames=LF.synth(m,bv(v));if(vw().demo)st.t=0;recompute();if(!silent&&H().onMode)H().onMode(m)}
 $("#mRun").onclick=()=>setMode("run");$("#mWalk").onclick=()=>setMode("walk");
@@ -140,7 +166,7 @@ $("#spd").onchange=e=>{const x=parseFloat(String(e.target.value).replace(",","."
 $("#slow").onchange=e=>{if(!hasVid(vw()))return;vw().slow=+e.target.value||1;compute(st.view);renderAll();H().onSettings&&H().onSettings(st.view)};
 $("#note").oninput=()=>H().onNote&&H().onNote($("#note").value);
 $("#delView").onclick=()=>{if(st.busy)return;H().confirm?H().confirm("Video „"+VN[st.view]+"“ aus diesem Termin löschen?",()=>clearView(st.view,true)):clearView(st.view,true)};
-function clearView(v,notify){const o=V[v];if(o.video){o.video.pause();if(o.video.src.startsWith("blob:"))URL.revokeObjectURL(o.video.src)}Object.assign(o,EMPTY,{frames:[]});if(v==st.view){st.t=0;st.marks=[]}compute(v);renderAll();if(notify&&H().onDelete)H().onDelete(v)}
+function clearView(v,notify){const o=V[v];if(o.video){o.video.pause();if(o.video.src.startsWith("blob:"))URL.revokeObjectURL(o.video.src)}Object.assign(o,EMPTY,{frames:[]});if(v==st.view){st.t=0;st.marks=[];st.lines=[];showClr()}compute(v);renderAll();if(notify&&H().onDelete)H().onDelete(v)}
 /* Video und Erkennung */
 const over=$("#over"),ovB=$("#ovB");over.onclick=()=>{if(!st.busy)over.classList.remove("on")};
 function say(t,bad){const m=$("#msg");m.textContent=t;m.style.color=bad?"var(--warn)":"var(--ok)"}
@@ -157,7 +183,7 @@ async function onFile(e){const file=e.target.files[0];e.target.value="";if(!file
  try{await waitVideo(v,20000);v.pause();if(!v.videoWidth)throw new Error("Das Video hat kein lesbares Bild.");
   if(o.video){o.video.pause();if(o.video.src.startsWith("blob:"))URL.revokeObjectURL(o.video.src)}
   if(first)for(const k in V)if(k!=view)Object.assign(V[k],EMPTY,{frames:[]});
-  Object.assign(o,EMPTY,{video:v,frames:[],name:file.name||"Aufnahme",slow:+$("#slow").value||1,speed:o.speed});st.t=0;st.marks=[];
+  Object.assign(o,EMPTY,{video:v,frames:[],name:file.name||"Aufnahme",slow:+$("#slow").value||1,speed:o.speed});st.t=0;st.marks=[];st.lines=[];showClr();
   renderTabs();await track(v,o);
  }catch(err){st.busy=false;const m=(err&&err.message)||"Die Erkennung ist fehlgeschlagen.",info="Datei: "+(file.name||"Aufnahme")+" · "+(file.type||"Typ unbekannt")+" · "+f0(file.size/1048576,1)+" MB"+(v.videoWidth?" · "+v.videoWidth+"×"+v.videoHeight+" · "+f0(v.duration,1)+" s":"")+" · Modell "+(typeof Pose==="undefined"?"nicht geladen":"geladen");
   say(m+" "+info,true);$("#ovT").textContent=m;$("#ovS").textContent=info+". Tippen zum Schließen.";compute(view);renderAll();return}
@@ -232,7 +258,7 @@ window.Ana={VN,bv,f0,esc,
  demo(){window.Plan&&Plan.set(null);for(const k in V){if(V[k].video)V[k].video.pause();Object.assign(V[k],EMPTY,{frames:LF.synth(st.mode,bv(k)),demo:true})}st.view="sideR";st.t=0;st.client="Beispiel Läuferin";st.height=178;st.date=new Date();$("#hgt").value=178;$("#note").value="";recompute()},
  mode:()=>st.mode,sums,snapshot,reportData,unpack:unpackFrames,
  open(o){for(const k in V){if(V[k].video){V[k].video.pause();if(V[k].video.src.startsWith("blob:"))URL.revokeObjectURL(V[k].video.src)}Object.assign(V[k],EMPTY,{frames:[]})}
-  st.mode=o.mode||"run";st.client=o.client||"";st.height=o.height||178;st.date=o.date?new Date(o.date+"T12:00:00"):new Date();st.view="sideR";st.t=0;st.marks=[];$("#hgt").value=st.height;$("#note").value=o.note||"";setBig(false);say("");window.Plan&&Plan.set(o.plan||null);recompute()},
+  st.mode=o.mode||"run";st.client=o.client||"";st.height=o.height||178;st.date=o.date?new Date(o.date+"T12:00:00"):new Date();st.view="sideR";st.t=0;st.marks=[];st.lines=[];showClr();$("#hgt").value=st.height;$("#note").value=o.note||"";setBig(false);say("");window.Plan&&Plan.set(o.plan||null);recompute()},
  async addSaved(view,{frames,videoUrl,swap,slow,speed}){const o=V[view];Object.assign(o,EMPTY,{frames:unpackFrames(frames),swap:!!swap,slow:slow||1,speed:speed||null,saved:true,url:videoUrl||""});compute(view);renderAll();
   if(videoUrl){const v=makeVideo(videoUrl,true);o.video=v;try{await waitVideo(v,30000);v.pause();v.currentTime=0}catch(e){o.video=null;say("Video „"+VN[view]+"“ konnte nicht geladen werden; das Skelett und die Werte sind trotzdem da.",true)}renderAll()}},
  firstWithData(){const k=Object.keys(V).find(k=>hasVid(V[k]));if(k&&k!=st.view)setView(k)},
@@ -248,3 +274,9 @@ window.Ana={VN,bv,f0,esc,
  views:()=>Object.keys(V).filter(k=>hasVid(V[k]))};
 recompute();
 })();
+/* Kundenbericht ein-/ausblenden (Schalter in config.js) */
+(function(){if(((window.LANGEFIT_CONFIG||{}).kundenbericht)!==false)return;const q=s=>document.querySelector(s);
+ for(const id of["#custRep","#cmpRep"]){const b=q(id);if(b)b.hidden=true}
+ const adv=q("#adv"),hint=adv&&adv.previousElementSibling;if(hint&&hint.tagName=="P")hint.textContent="Vorschläge aus den Messwerten. Abwählen, was nicht passt.";
+ const ex=q("#extra"),lb=ex&&ex.previousElementSibling;if(lb&&lb.tagName=="SPAN")lb.textContent="Eigene Übungen und Hinweise";
+ const cr=q("#cmpRep"),ctl=cr&&cr.parentElement;if(ctl&&![...ctl.children].some(c=>!c.hidden&&c.id!="cmpMsg"))ctl.hidden=true})();
