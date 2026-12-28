@@ -54,5 +54,28 @@ $("#keys").addEventListener("click",e=>{const b=e.target.closest("button");if(!b
  open=x.k;if(x.view)A.jump(x.view,x.k,x.sd,x.k=="trunk"?NaN:x.v);else{A.clearFocus();render()}});
 $("#fazit").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)A.setTab(b.dataset.tab)});
 $("#nextView").onclick=()=>{const v=$("#nextView").dataset.v;v?A.setView(v):A.setTab("ergebnis")};
-window.Result={render,reset(){open=null}};render();
+/* Knie-Verlauf unter dem Video. Von vorne/hinten nur die Standphase: beim Schwingen verfälscht das gebeugte Knie den Wert */
+let kc=null;const COL={R:"var(--tar)",L:"#5f6a78"},NM={R:"Rechts",L:"Links"};
+function knee(){const box=$("#kc"),r=A.res(),v=A.view(),side=A.bv(v)=="side",run=A.mode()=="run";kc=null;box.hidden=!r;if(!r)return;const svg=$("#kcS"),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+ const lo=side?0:-10,hi=side?(run?120:80):(run?20:15),lim=side?null:LF.ref(A.mode(),"front").fppa[1],m={l:46,r:14,t:10,b:26},X=q=>m.l+q*(W-m.l-m.r),Y=x=>H-m.b-(Math.max(lo,Math.min(hi,x))-lo)/(hi-lo)*(H-m.t-m.b),path=a=>a.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)).join("");
+ let o="";if(!side)o+=`<rect x="${X(0)}" y="${m.t}" width="${X(1)-X(0)}" height="${Y(lim)-m.t}" fill="#fff3df"/><rect x="${X(0)}" y="${Y(lim)}" width="${X(1)-X(0)}" height="${Y(lo)-Y(lim)}" fill="#eef7f1"/>`;
+ for(let y=lo;y<=hi;y+=side?40:5)o+=`<line x1="${X(0)}" x2="${X(1)}" y1="${Y(y)}" y2="${Y(y)}" stroke="${y==0&&!side?"#8a8078":"#e6dbd2"}" stroke-width="${y==0&&!side?1.6:1}"/><text x="${m.l-8}" y="${Y(y)+5}" text-anchor="end">${side?y:Math.abs(y)}°</text>`;
+ if(!side)o+=`<text x="${X(0)+8}" y="${m.t+17}" style="font-weight:600">innen ↑</text><text x="${X(0)+8}" y="${Y(lo)-7}" style="font-weight:600">außen ↓</text>`;
+ const ends=side?["Aufsetzen","","nächstes Aufsetzen"]:["Aufsetzen","Fuß am Boden","Abheben"];o+=`<text x="${X(0)}" y="${H-6}">${ends[0]}</text><text x="${X(.5)}" y="${H-6}" text-anchor="middle">${ends[1]}</text><text x="${X(1)}" y="${H-6}" text-anchor="end">${ends[2]}</text>`;
+ const S=side?[r.near||"R"]:["L","R"],key=side?"knee":"fppa",at=(sg,q)=>{const t0=r.ser[sg[0]].t,t=t0+(r.ser[sg[1]].t-t0)*q;let i=sg[0];while(i<sg[1]-1&&r.ser[i+1].t<t)i++;const a=r.ser[i],b=r.ser[i+1]||a,u=Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t||1)));return[i,u,s=>a[s][key]+(b[s][key]-a[s][key])*u]};
+ const spans={},N=40;for(const s of S){const g=r.segs[s].filter(x=>x[0]>0&&x[1]<r.ser.length-1);spans[s]=side?g.slice(1).map((x,i)=>[g[i][0],x[0]]):g;
+  const L=spans[s].filter(x=>x[1]-x[0]>2).map(x=>Array.from({length:N+1},(_,q)=>at(x,q/N)[2](s)));if(!L.length)continue;
+  for(const c of L)o+=`<path d="${path(c.map((y,q)=>[q/N,y]))}" fill="none" stroke="${COL[s]}" stroke-opacity=".16" stroke-width="1.3"/>`;
+  const md=q=>{const a=L.map(c=>c[q]).sort((x,y)=>x-y);return a[a.length>>1]};o+=`<path d="${path(Array.from({length:N+1},(_,q)=>[q/N,md(q)]))}" fill="none" stroke="${COL[s]}" stroke-width="3.4" stroke-linejoin="round"/>`}
+ for(const s of S)o+=`<circle id="kcD${s}" r="8" fill="${COL[s]}" stroke="#fff" stroke-width="3" visibility="hidden"/>`;svg.innerHTML=o;
+ const io=x=>!Number.isFinite(x)?"–":f0(Math.abs(x),0)+"° "+(x<-.5?"außen":x>.5?"innen":"(gerade)");
+ $("#kcT").textContent=side?"Kniebeugung bei jedem Schritt":"Knie nach innen oder außen";
+ $("#kcV").innerHTML=(side?S:["R","L"]).map(s=>`<span style="color:${COL[s]}"><i style="background:${COL[s]}"></i>${NM[s]}${side?"":" bis "+io(s=="R"?r.sum.aR:r.sum.aL)}</span>`).join("");
+ $("#kcH").textContent=side?"Dicke Linie: typischer Schritt, dünne Linien: einzelne Schritte. Der Punkt läuft mit dem Video mit.":"Gezeigt wird nur die Zeit, in der der Fuß am Boden ist. Grün: Orientierungsbereich. Der Punkt läuft mit dem Video mit.";
+ kc={r,S,spans,key,X,Y}}
+function tick(t){if(!kc||A.tab()!="ergebnis"||A.res()!==kc.r)return;for(const s of kc.S){const d=document.getElementById("kcD"+s);if(!d)continue;const g=kc.spans[s].find(x=>kc.r.ser[x[0]].t-.005<=t&&t<=kc.r.ser[x[1]].t+.005);if(!g){d.setAttribute("visibility","hidden");continue}
+  const t0=kc.r.ser[g[0]].t,q=Math.max(0,Math.min(1,(t-t0)/(kc.r.ser[g[1]].t-t0)));let i=g[0];while(i<g[1]&&kc.r.ser[i+1].t<=t)i++;const a=kc.r.ser[i],b=kc.r.ser[Math.min(i+1,g[1])],u=b.t>a.t?Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t))):0;
+  d.setAttribute("cx",kc.X(q));d.setAttribute("cy",kc.Y(a[s][kc.key]+(b[s][kc.key]-a[s][kc.key])*u));d.setAttribute("visibility","visible")}}
+const kro=new ResizeObserver(knee);kro.observe($("#kcS"));
+window.Result={render(){render();knee()},tick,reset(){open=null}};render();
 })();

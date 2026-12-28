@@ -26,7 +26,7 @@ function setView(v){if(!C)return;if(view&&C.v[view])for(const s of["a","b"])C.v[
 function cur(){return C&&view?C.v[view]:null}
 function span(){const c=cur();if(!c)return 1;const end=x=>{const fr=x.disp,last=fr[fr.length-1].t;return(x.video&&x.video.duration?Math.min(x.video.duration,last):last)-x.ic};return Math.max(.2,Math.min(end(c.a),end(c.b)))}
 function seekBoth(){const c=cur();if(!c)return;for(const x of[c.a,c.b])if(x.video&&x.video.readyState>=1){try{x.video.currentTime=x.ic+tau}catch(e){}}}
-function frameAt(x,t){const fr=x.disp;let lo=0,hi=fr.length-1;while(lo<hi){const m=(lo+hi)>>1;if(fr[m].t<t)lo=m+1;else hi=m}return Math.abs(fr[lo].t-t)<.25?{f:fr[lo],i:lo}:null}
+function frameAt(x,t){const fr=x.disp;let lo=0,hi=fr.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(fr[m].t<=t+.0015)lo=m;else hi=m-1}return Math.abs(fr[lo].t-t)<.25?{f:fr[lo],i:lo}:null}
 function paint(cv,x){const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return;if(cv.width!=Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
  const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle="#f6f0ea";g.fillRect(0,0,W,H);const f0r=x.disp[0],w=x.video&&x.video.videoWidth||f0r.w,h=x.video&&x.video.videoHeight||f0r.h,F=Skel.fitBox(W,H,w,h);
  if(x.video&&x.video.readyState>=2)g.drawImage(x.video,F.ox,F.oy,w*F.s,h*F.s);

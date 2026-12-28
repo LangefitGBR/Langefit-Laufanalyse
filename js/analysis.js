@@ -69,18 +69,29 @@ const kro=new ResizeObserver(drawK);kro.observe(ksvg);
 const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 let col={tar:"#de6e3a",far:"#9aa3ae"},colN=0,lastRead="";
 function fit(){const o=vw(),f=o.frames[0]||{w:16,h:9},W=cv.clientWidth,Hh=cv.clientHeight,w=o.video&&o.video.videoWidth?o.video.videoWidth:f.w,h=o.video&&o.video.videoHeight?o.video.videoHeight:f.h,s=Math.min(W/w,Hh/h);return{s,ox:(W-w*s)/2,oy:(Hh-h*s)/2,w,h}}
-function frameAt(t){const fr=vw().frames;if(!fr.length)return null;let lo=0,hi=fr.length-1;while(lo<hi){const m=(lo+hi)>>1;if(fr[m].t<t)lo=m+1;else hi=m}const f=fr[lo];if(Math.abs(f.t-t)>.25)return null;return vw().eswap?{...f,L:f.R,R:f.L}:f}
+/* Jedes gezeigte Videobild zusammen mit seinem genauen Zeitstempel festhalten: Bild und Skelett gehören dann immer zusammen */
+function watchVid(v){if(!v.requestVideoFrameCallback||v._w)return;v._w=true;const c=document.createElement("canvas"),g=c.getContext("2d",{alpha:false});
+ const cb=(_,m)=>{v.requestVideoFrameCallback(cb);if(st.busy||vw().video!==v||!v.videoWidth)return;const k=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight)),w=Math.round(v.videoWidth*k),h=Math.round(v.videoHeight*k);if(c.width!=w||c.height!=h){c.width=w;c.height=h}
+  try{g.drawImage(v,0,0,w,h);v._mt=m.mediaTime;v._buf=c}catch(e){v._buf=null}};v.requestVideoFrameCallback(cb)}
+/* aktuelles Bild und sein Zeitpunkt; ohne Zeitstempel (alte Browser) direkt aus dem Video */
+function shown(){const v=vw().video;if(!v)return{t:st.t,img:null};watchVid(v);const c=v.currentTime;return v._buf&&Math.abs(c-v._mt)<.14?{t:v._mt+.001,img:v._buf}:{t:Math.max(0,c-.012),img:v}}
+/* Skelett zu einem Zeitpunkt: zwischen den zwei benachbarten ausgewerteten Bildern gemittelt */
+function frameAt(t){const fr=vw().frames;if(!fr.length)return null;let lo=0,hi=fr.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(fr[m].t<=t+.0015)lo=m;else hi=m-1}
+ const a=fr[lo],b=fr[lo+1];if(Math.abs(a.t-t)>.25)return null;const u=b?Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t||1))):0;let f=a;
+ if(b&&u>.08&&b.t-a.t<.15){const mx=(p,q)=>({...p,x:p.x+(q.x-p.x)*u,y:p.y+(q.y-p.y)*u}),sd=s=>{const o={};for(const k in a[s])o[k]=b[s][k]?mx(a[s][k],b[s][k]):a[s][k];return o};f={...a,L:sd("L"),R:sd("R"),nose:a.nose&&b.nose?mx(a.nose,b.nose):a.nose}}
+ return vw().eswap?{...f,L:f.R,R:f.L}:f}
+function nearSer(r,t){const s=r.ser;let lo=0,hi=s.length-1;while(lo<hi){const m=(lo+hi)>>1;if(s[m].t<t)lo=m+1;else hi=m}return lo&&t-s[lo-1].t<s[lo].t-t?s[lo-1]:s[lo]}
 function label(t,x,y,a){ctx.textAlign=a||"left";ctx.strokeText(t,x,y);ctx.fillText(t,x,y)}
 function draw(){
  const dpr=devicePixelRatio||1,W=cv.clientWidth,Hh=cv.clientHeight;if(!W)return;if(cv.width!=Math.round(W*dpr)||cv.height!=Math.round(Hh*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)}
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,Hh);const o=vw(),F=fit(),P=p=>[F.ox+p.x*F.s,F.oy+p.y*F.s];
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,Hh);const o=vw(),cur=shown(),F=fit(),P=p=>[F.ox+p.x*F.s,F.oy+p.y*F.s];
  if(colN--<=0){const cs=getComputedStyle(document.documentElement);col={tar:cs.getPropertyValue("--tar").trim()||"#de6e3a",far:cs.getPropertyValue("--far").trim()||"#9aa3ae"};colN=60}
- if(o.video){ctx.fillStyle="#f6f0ea";ctx.fillRect(0,0,W,Hh);if(o.video.readyState>=2)ctx.drawImage(o.video,F.ox,F.oy,F.w*F.s,F.h*F.s)}
+ if(o.video){ctx.fillStyle="#f6f0ea";ctx.fillRect(0,0,W,Hh);if(o.video.readyState>=2)ctx.drawImage(cur.img,F.ox,F.oy,F.w*F.s,F.h*F.s)}
  else if(!o.demo){ctx.fillStyle="#f6f0ea";ctx.fillRect(0,0,W,Hh);ctx.textAlign="center";ctx.fillStyle="#1c1d20";ctx.font="700 26px 'Barlow Condensed',sans-serif";if(o.frames.length){ctx.font="500 14px Barlow,sans-serif";ctx.fillStyle="#6a6660";ctx.textAlign="left";ctx.fillText(o.loading||!o.saved?"Video wird geladen …":"Nur Bewegungsdaten",14,26)}else ctx.fillText("Noch kein Video für „"+VN[st.view]+"“",W/2,Hh/2-8);if(!o.frames.length){ctx.font="500 16px Barlow,sans-serif";ctx.fillStyle="#6a6660";ctx.fillText("Im Reiter „Aufnahme“ aufnehmen oder auswählen",W/2,Hh/2+20)}}
  else{const g=ctx.createLinearGradient(0,0,0,Hh);g.addColorStop(0,"#ffffff");g.addColorStop(1,"#fbe8dc");ctx.fillStyle=g;ctx.fillRect(0,0,W,Hh);const gy=F.oy+640*F.s;
   if(isSide()){ctx.fillStyle="#efd9c9";ctx.fillRect(F.ox+120*F.s,gy,760*F.s,18*F.s);ctx.fillStyle="#de6e3a";ctx.fillRect(F.ox+120*F.s,gy,760*F.s,3*F.s);const off=(st.t*3.2*300*F.s)%(60*F.s);ctx.fillStyle="#e3c6b2";for(let x=F.ox+120*F.s-off;x<F.ox+880*F.s;x+=60*F.s)if(x>F.ox+120*F.s)ctx.fillRect(x,gy+8*F.s,22*F.s,3*F.s)}
   else{ctx.fillStyle="#efd9c9";ctx.beginPath();ctx.moveTo(F.ox+380*F.s,gy-40*F.s);ctx.lineTo(F.ox+620*F.s,gy-40*F.s);ctx.lineTo(F.ox+680*F.s,gy+20*F.s);ctx.lineTo(F.ox+320*F.s,gy+20*F.s);ctx.fill();ctx.strokeStyle="#de6e3a";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(F.ox+500*F.s,gy-40*F.s);ctx.lineTo(F.ox+500*F.s,gy+20*F.s);ctx.stroke()}}
- const f=frameAt(st.t),r=o.res,nr=isSide()&&r&&r.near?r.near:null;
+ const now=cur.t,f=frameAt(now),r=o.res,nr=isSide()&&r&&r.near?r.near:null;
  if(!f&&lastRead){$("#read").innerHTML="";lastRead=""}
  if(f&&f.L&&f.R){
   const lw=Math.max(3,Math.min(9,7*F.s*(o.video?Math.max(F.w,F.h)/1000:1)));
@@ -91,7 +102,7 @@ function draw(){
   if(!isSide()){ctx.lineWidth=lw*.8;for(const[a,b]of[[f.L.hip,f.R.hip],[f.L.sh,f.R.sh]]){ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke()}}
   if(f.nose){const[x,y]=P(f.nose);ctx.fillStyle=trunkC;ctx.beginPath();ctx.arc(x,y,lw*2,0,7);ctx.fill()}
   limb(f[nr||"R"],col.tar);
-  const tt=st.t/slowK(st.view),k=r&&r.ser.find(x=>x.t>=tt-1e-6);
+  const tt=now/slowK(st.view),k=r&&nearSer(r,tt);window.Result&&Result.tick&&Result.tick(tt);
   ctx.font="600 15px Barlow,sans-serif";ctx.lineWidth=4;ctx.strokeStyle=lightBg?"rgba(255,255,255,.9)":"rgba(20,21,24,.85)";ctx.fillStyle=lightBg?"#1c1d20":"#fff";
   if(k&&st.focus)focusDraw(f,k,P,F);
   if(k){if(isSide()){const q=nr||"R",[kx,ky]=P(f[q].kn),[sx,sy]=P(sh);label(f0(k[q].knee)+"°",kx+12,ky-8);label("Rumpf "+f0(k.trunk)+"°",sx+14,sy)}
@@ -194,7 +205,7 @@ let pose=null,poseCb=null;
 let acc=1;try{acc=+localStorage.getItem("langefit-acc")||1}catch(e){}
 $("#acc").value=String(acc);$("#acc").onchange=e=>{acc=+e.target.value||1;try{localStorage.setItem("langefit-acc",acc)}catch(e){}say(acc==2?"Hohe Genauigkeit: gilt für die nächste Auswertung. Für ein vorhandenes Video „Neu auswerten“ antippen.":"Standard-Erkennung eingestellt.")};
 let posing=null;
-async function getPose(){if(!pose){if(!posing)posing=loadPose().finally(()=>{posing=null});await posing}pose.setOptions({modelComplexity:acc});return pose}
+async function getPose(){if(!pose){if(!posing)posing=loadPose().finally(()=>{posing=null});await posing}pose.setOptions({modelComplexity:acc,smoothLandmarks:false});return pose}
 async function loadPose(){if(pose){pose.setOptions({modelComplexity:acc});return pose}if(typeof Pose==="undefined")throw new Error("Das Erkennungsmodell konnte nicht geladen werden.");
  const p=new Pose({locateFile:f=>POSE_BASE+f});p.setOptions({modelComplexity:acc,smoothLandmarks:true,enableSegmentation:false,minDetectionConfidence:.5,minTrackingConfidence:.5});p.onResults(r=>poseCb&&poseCb(r));await Promise.race([p.initialize(),new Promise((_,no)=>setTimeout(()=>no(new Error("Das Erkennungsmodell lädt nicht (nach 60 s abgebrochen).")),60000))]);pose=p;return p}
 function makeVideo(src,cross){const v=document.createElement("video");v.muted=true;v.playsInline=true;v.setAttribute("playsinline","");v.preload="auto";if(cross)v.crossOrigin="anonymous";v.src=src;v.play().catch(()=>{});return v}
@@ -303,7 +314,7 @@ function cleanSum(v){return V[v].res?sumJson(V[v].res,+V[v].speed>0?+V[v].speed:
 function sumJson(res,sp){const s=res.sum,o={calc:CALC,near:res.near,steps:res.steps.length,speed:sp,stepLen:sp&&s.cad>0?Math.round(sp/3.6*60/s.cad*100)/100:null};for(const k in s)o[k]=typeof s[k]=="number"?(Number.isFinite(s[k])?Math.round(s[k]*100)/100:null):s[k];return o}
 window.Ana={VN,bv,f0,esc,
  demo(){window.Plan&&Plan.set(null);for(const k in V){if(V[k].video)V[k].video.pause();Object.assign(V[k],EMPTY,{frames:LF.synth(st.mode,bv(k)),demo:true})}st.view="sideR";st.t=0;st.client="Beispiel Läuferin";st.height=178;st.date=new Date();$("#hgt").value=178;$("#note").value="";recompute()},
- mode:()=>st.mode,view:()=>st.view,tab:()=>st.tab,setTab,setView,sums,isDemo:()=>Object.values(V).some(o=>o.demo),
+ res:()=>vw().res,mode:()=>st.mode,view:()=>st.view,tab:()=>st.tab,setTab,setView,sums,isDemo:()=>Object.values(V).some(o=>o.demo),
  focus:()=>st.focus,clearFocus(){st.focus=null},
  warm(){getPose().catch(()=>{})},
  /* zur Ansicht wechseln und im Video zu dem Schritt springen, der dem angezeigten Wert am nächsten kommt */
@@ -327,7 +338,7 @@ window.Ana={VN,bv,f0,esc,
  has(view){return hasVid(V[view])},
  busy(){return st.busy},
  /* Erkennungsmodell für Live-Feedback mitbenutzen, solange keine Video-Auswertung läuft */
- async livePose(cb){if(st.busy)throw new Error("Gerade läuft noch eine Video-Auswertung. Bitte kurz warten.");const p=await getPose();if(acc!=1)p.setOptions({modelComplexity:1});poseCb=cb;return p},
+ async livePose(cb){if(st.busy)throw new Error("Gerade läuft noch eine Video-Auswertung. Bitte kurz warten.");const p=await getPose();p.setOptions({modelComplexity:1,smoothLandmarks:true});poseCb=cb;return p},
  releasePose(cb){if(!cb||poseCb===cb)poseCb=null},
  setMode(m){setMode(m,true)},pack:packFrames,
  say,setBig,
