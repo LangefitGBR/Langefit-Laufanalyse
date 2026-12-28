@@ -417,3 +417,17 @@ footer.band{padding-block:18px;border-top:1.5px solid var(--line)}footer .wrap{m
 .fazit{flex-wrap:wrap}.fazit>div{flex:1 1 100%}.fazit .btn{flex:none;margin-top:6px;background:var(--btn);border-color:var(--btn);color:#fff;min-height:52px;padding:0 22px}
 
 @media(max-width:420px){.stb .btn{font-size:13px;padding:0 8px}}
+
+/* Großansicht: das Video bekommt den ganzen Bildschirm */
+.main>.sbox.big{align-self:stretch;width:100%;height:100vh;height:100dvh;max-width:none;overflow:hidden;gap:0;
+ padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.main>.sbox.big>*{flex:none}
+.main>.sbox.big>.stage{flex:1 1 0;height:auto;min-height:0;border-radius:14px}
+.sbox.big .views{margin-bottom:8px;width:100%;max-width:760px;align-self:center}
+.sbox.big .ctl.play{flex-wrap:nowrap;margin-top:10px}.sbox.big .ctl.play input[type=range]{order:0;flex:1 1 80px}
+.sbox.big #read{display:none}
+.sbox.big #big{background:var(--btn);color:#fff}
+.stb .btn.on,.stb .btn.on:hover{background:var(--ink);color:#fff}
+@media(max-width:420px){.sbox.big .ctl.play{gap:4px}.sbox.big #speed{padding:0 4px;min-width:0}.sbox.big .ctl.play input[type=range]{margin:0 4px}}
+@media(max-height:500px){.sbox.big .views{position:absolute;top:max(16px,env(safe-area-inset-top));left:max(20px,env(safe-area-inset-left));width:380px;z-index:3;margin:0;background:rgba(240,238,236,.92)}
+ .sbox.big .views button{min-height:34px;font-size:13px;gap:4px;flex-direction:row}.sbox.big #play{width:46px;height:46px}.sbox.big .ctl{margin-top:6px}.main>.sbox.big{padding-block:8px}}

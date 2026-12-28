@@ -153,7 +153,8 @@ function setView(v){if(st.busy||v==st.view)return;if(vw().video)vw().video.pause
 for(const v in VN)$("#v-"+v).onclick=()=>setView(v);
 $("#swap").onclick=()=>{if(!hasVid(vw()))return;vw().swap=!vw().swap;compute(st.view);renderAll();say(vw().swap?"Links und rechts sind für diese Ansicht getauscht.":"Seiten wieder wie erkannt.");H().onSettings&&H().onSettings(st.view)};
 const sbox=$("#sbox");
-function setBig(b){sbox.classList.toggle("big",b);$("#big").textContent=b?"Schließen":"Großansicht";document.body.style.overflow=b?"hidden":""}
+let bigY=0;
+function setBig(b){const was=sbox.classList.contains("big");if(b&&!was)bigY=scrollY;sbox.classList.toggle("big",b);$("#big").textContent=b?"Schließen":"Großansicht";document.body.style.overflow=b?"hidden":"";if(was&&!b)window.scrollTo(0,bigY)}
 /* Skelett im Video ein- und ausblenden: aus = reines Originalvideo */
 $("#skel").onclick=()=>{bare=!bare;try{localStorage.setItem("langefit-bare",bare?1:0)}catch(e){}skelBtn()};
 $("#tools").onclick=()=>{const b=$("#toolbox"),o=b.hidden;b.hidden=!o;$("#tools").setAttribute("aria-expanded",o);$("#tools").classList.toggle("on",o)};
