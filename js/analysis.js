@@ -25,7 +25,7 @@ function demoText(){return"Beispieldaten: simulierte "+(st.mode=="run"?"Läuferi
 const hasVid=o=>!o.demo&&(o.video||o.frames.length);
 function renderTabs(){for(const v in VN){const b=$("#v-"+v);b.setAttribute("aria-selected",v==st.view);b.dataset.s=V[v].demo?"demo":!hasVid(V[v])?"none":!V[v].res||V[v].res.sum.unsure||V[v].res.sum.shaky?"warn":"ok";$("#vs-"+v).textContent=V[v].demo?"Beispiel":!hasVid(V[v])?"Kein Video":!V[v].res?"zu wenig erkannt":V[v].res.sum.unsure?"Schritte unsicher":"ausgewertet"}
  $("#srcT").textContent=vw().demo?demoText():hasVid(vw())?(vw().saved?"Gespeichertes Video":"Eigenes Video: "+vw().name)+(vw().res?" · ausgewertet mit "+vw().res.sum.fps+" Bildern/s":""):"Noch kein Video für diese Ansicht.";
- $("#slow").value=String(vw().slow||1);if(document.activeElement!==$("#spd"))$("#spd").value=vw().speed?String(vw().speed).replace(".",","):"";$("#delView").hidden=!hasVid(vw());$("#rerun").hidden=!vw().video;
+ $("#slow").value=String(vw().slow||1);if(document.activeElement!==$("#spd"))$("#spd").value=vw().speed?String(vw().speed).replace(".",","):"";$("#delView").hidden=!hasVid(vw());$("#rerun").hidden=!vw().video;skelBtn();
  $("#mRun").setAttribute("aria-pressed",st.mode=="run");$("#mWalk").setAttribute("aria-pressed",st.mode=="walk");condShow()}
 function renderAll(){
  renderTabs();const r=vw().res,R=LF.ref(st.mode,st.view),side=isSide();
@@ -66,6 +66,8 @@ function kSVG(r,v,W,Hh,c){
 const ksvg=$("#ksvg");function drawK(){const W=ksvg.clientWidth,Hh=ksvg.clientHeight;if(!W)return;ksvg.innerHTML=kSVG(vw().res,st.view,W,Hh,{band:"rgba(222,110,58,.1)",line:"var(--line)",mut:"var(--mut)",bg:"var(--bg)",r:"var(--tar)",l:"var(--far)"})}
 const kro=new ResizeObserver(drawK);kro.observe(ksvg);
 /* Bühne */
+let bare=false;try{bare=localStorage.getItem("langefit-bare")=="1"}catch(e){}
+function skelBtn(){const b=$("#skel");b.hidden=!vw().video;b.textContent=bare?"Skelett an":"Skelett aus";b.setAttribute("aria-pressed",!bare)}
 const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 let col={tar:"#de6e3a",far:"#9aa3ae"},colN=0,lastRead="";
 function fit(){const o=vw(),f=o.frames[0]||{w:16,h:9},W=cv.clientWidth,Hh=cv.clientHeight,w=o.video&&o.video.videoWidth?o.video.videoWidth:f.w,h=o.video&&o.video.videoHeight?o.video.videoHeight:f.h,s=Math.min(W/w,Hh/h);return{s,ox:(W-w*s)/2,oy:(Hh-h*s)/2,w,h}}
@@ -94,7 +96,8 @@ function draw(){
   else{ctx.fillStyle="#efd9c9";ctx.beginPath();ctx.moveTo(F.ox+380*F.s,gy-40*F.s);ctx.lineTo(F.ox+620*F.s,gy-40*F.s);ctx.lineTo(F.ox+680*F.s,gy+20*F.s);ctx.lineTo(F.ox+320*F.s,gy+20*F.s);ctx.fill();ctx.strokeStyle="#de6e3a";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(F.ox+500*F.s,gy-40*F.s);ctx.lineTo(F.ox+500*F.s,gy+20*F.s);ctx.stroke()}}
  const now=cur.t,f=frameAt(now),r=o.res,nr=isSide()&&r&&r.near?r.near:null;
  if(!f&&lastRead){$("#read").innerHTML="";lastRead=""}
- if(f&&f.L&&f.R){
+ if(f&&f.L&&f.R&&bare&&o.video){const k=r&&nearSer(r,now/slowK(st.view));if(k){window.Result&&Result.tick&&Result.tick(now/slowK(st.view));setRead(k)}}
+ else if(f&&f.L&&f.R){
   const lw=Math.max(3,Math.min(9,7*F.s*(o.video?Math.max(F.w,F.h)/1000:1)));
   const limb=(j,c)=>{ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.lineCap="round";ctx.lineJoin="round";const seg=pts=>{if(pts.some(p=>!p))return;ctx.beginPath();pts.forEach((p,i)=>{const[x,y]=P(p);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()};
    seg([j.hip,j.kn,j.an,j.he,j.to,j.an]);if(j.el)seg([j.sh,j.el,j.wr]);ctx.fillStyle="#fff";for(const p of[j.hip,j.kn,j.an])if(p){const[x,y]=P(p);ctx.beginPath();ctx.arc(x,y,lw*.55,0,7);ctx.fill()}};
@@ -151,6 +154,8 @@ for(const v in VN)$("#v-"+v).onclick=()=>setView(v);
 $("#swap").onclick=()=>{if(!hasVid(vw()))return;vw().swap=!vw().swap;compute(st.view);renderAll();say(vw().swap?"Links und rechts sind für diese Ansicht getauscht.":"Seiten wieder wie erkannt.");H().onSettings&&H().onSettings(st.view)};
 const sbox=$("#sbox");
 function setBig(b){sbox.classList.toggle("big",b);$("#big").textContent=b?"Schließen":"Großansicht";document.body.style.overflow=b?"hidden":""}
+/* Skelett im Video ein- und ausblenden: aus = reines Originalvideo */
+$("#skel").onclick=()=>{bare=!bare;try{localStorage.setItem("langefit-bare",bare?1:0)}catch(e){}skelBtn()};
 $("#tools").onclick=()=>{const b=$("#toolbox"),o=b.hidden;b.hidden=!o;$("#tools").setAttribute("aria-expanded",o);$("#tools").classList.toggle("on",o)};
 $("#big").onclick=()=>setBig(!sbox.classList.contains("big"));
 document.addEventListener("keydown",e=>{if(e.key=="Escape"&&sbox.classList.contains("big"))setBig(false)});

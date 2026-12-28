@@ -415,3 +415,5 @@ footer.band{padding-block:18px;border-top:1.5px solid var(--line)}footer .wrap{m
 }
 
 .fazit{flex-wrap:wrap}.fazit>div{flex:1 1 100%}.fazit .btn{flex:none;margin-top:6px;background:var(--btn);border-color:var(--btn);color:#fff;min-height:52px;padding:0 22px}
+
+@media(max-width:420px){.stb .btn{font-size:13px;padding:0 8px}}
