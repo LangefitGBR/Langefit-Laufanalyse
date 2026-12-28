@@ -413,3 +413,5 @@ footer.band{padding-block:18px;border-top:1.5px solid var(--line)}footer .wrap{m
  .views button{flex-direction:column;gap:5px;min-height:52px;font-size:14px}
  .bodyw{height:460px}.stb .btn{padding:0 10px}.home{width:104px}
 }
+
+.fazit{flex-wrap:wrap}.fazit>div{flex:1 1 100%}.fazit .btn{flex:none;margin-top:6px;background:var(--btn);border-color:var(--btn);color:#fff;min-height:52px;padding:0 22px}
