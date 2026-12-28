@@ -19,7 +19,7 @@ function scale(x,c){const p=v=>Math.max(0,Math.min(100,(v-x.lo)/(x.hi-x.lo)*100)
  return`<span class="scl" aria-hidden="true"><i style="left:${a}%;width:${b-a}%"></i><b class="${x.rough&&c!="hi"?"un":c}" style="left:${p(x.v)}%"></b></span>`}
 function row(x){const c=stOf(x),on=A.focus()==x.k;
  if(!Number.isFinite(x.v))return`<button class="key na" data-need="${x.need}"><span class="kt">${x.t}</span><span class="kn">Video „${VN[x.need]}“ fehlt · <u>aufnehmen</u></span></button>`;
- return`<button class="key${on?" on":""}" data-k="${x.k}" aria-pressed="${on}"><span class="kt">${x.t}${x.where?` <small>${x.where}</small>`:""}</span><span class="kv">${x.rough?"≈ ":""}${f0(x.v,x.d)}${x.u=="°"?"°":`<small> ${x.u}</small>`}</span>${scale(x,c)}<span class="kr">Orientierung ${rng(x.r)}${x.u=="°"?"°":x.u=="cm"?" cm":""}</span><span class="chip ${x.rough&&c!="hi"?"un":c}">${word(x,c)}</span>${on||open==x.k?`<span class="kx">${esc(x.x)}${x.rough?" Dieses Video hat zu wenige Bilder pro Sekunde; mit 60 wird der Wert genau.":""}</span>`:""}</button>`}
+ return`<button class="key${on?" on":""}" data-k="${x.k}" aria-pressed="${on}"><span class="kt">${x.t}${x.where?` <small>${x.where}</small>`:""}</span><span class="kv">${x.rough?"≈ ":""}${f0(x.v,x.d)}${x.u=="°"?"°":`<small> ${x.u}</small>`}</span>${scale(x,c)}<span class="kr">Orientierung ${rng(x.r)}${x.u=="°"?"°":x.u=="cm"||x.u=="%"?" "+x.u:""}</span><span class="chip ${x.rough&&c!="hi"?"un":c}">${word(x,c)}</span>${on||open==x.k?`<span class="kx">${esc(x.x)}${x.rough?" Dieses Video hat zu wenige Bilder pro Sekunde; mit 60 wird der Wert genau.":""}</span>`:""}</button>`}
 let open=null,cur=[];
 const dot={ok:"g",watch:"y",bad:"r","":"n"},gw={ok:"unauffällig",watch:"beobachten",bad:"auffällig","":""};
 function fazit(mode,S,F){const demo=A.isDemo(),n=Object.keys(S).length;
@@ -30,14 +30,15 @@ function fazit(mode,S,F){const demo=A.isDemo(),n=Object.keys(S).length;
  const held=mode=="walk"&&window.GaitSafety&&GaitSafety.assess(S).held;
  if(!F.length&&Advice.findings(mode,S).length)return{c:"n",h:"Auffälligkeiten abgewählt",p:"Im Reiter „Übungen“ wurden alle Hinweise abgewählt. "+mt,b:["uebungen","Ansehen"],demo};
  if(!F.length)return{c:miss.length||held||bad.length?"n":"g",h:miss.length||bad.length?"Bisher nichts Auffälliges":"Keine deutlichen Auffälligkeiten",p:(mode=="walk"&&window.GaitSafety?GaitSafety.text(GaitSafety.assess(S))+" "+mt:mt||"Die wichtigsten Werte liegen im Orientierungsbereich."),demo};
- const T=F.slice(0,3).map(f=>f.t),more=F.length-T.length;
+ const T=F.slice(0,F.length==4?4:3).map(f=>f.t),more=F.length-T.length;
  return{c:F.some(f=>f.id=="gait")?"r":"y",h:F.length==1?"Eine Sache fällt auf":(F.length==2?"Zwei Dinge fallen auf":F.length+" Dinge fallen auf"),l:T,more,p:(held?"Mit Halt gemessen: Ohne Halt kann der Gang deutlich unsicherer sein. ":"")+mt,b:["uebungen","Passende Übungen"],demo}}
 function render(){if(!$("#keys"))return;const mode=A.mode(),S=A.sums(),F=window.Plan?Plan.selected():[],z=fazit(mode,S,F);
- $("#fazit").className="wrap fazit "+z.c;
- $("#fazit").innerHTML=`<span class="amp" aria-hidden="true"></span><div><b>${esc(z.h)}</b>${z.l?`<ol>${z.l.map(t=>`<li>${esc(t)}</li>`).join("")}${z.more>0?`<li class="mo">+ ${z.more} weitere</li>`:""}</ol>`:""}${z.p?`<p>${esc(z.p)}</p>`:""}</div>${z.b?`<button class="btn" data-tab="${z.b[0]}">${z.b[1]}</button>`:""}`;
+ $("#fazit").className="fazit "+z.c;$("#toEx").hidden=!F.length;
+ $("#fazit").innerHTML=`<div><h2>${esc(z.l&&z.l.length==1?z.l[0]:z.h)}</h2>${z.l&&z.l.length>1?`<ul>${z.l.map(t=>`<li>${esc(t)}</li>`).join("")}${z.more>0?`<li class="mo">+ ${z.more} weitere</li>`:""}</ul>`:""}${z.p?`<p>${esc(z.p)}</p>`:""}</div>${z.b&&z.b[0]!="uebungen"?`<button class="btn" data-tab="${z.b[0]}">${z.b[1]}</button>`:""}`;
  $("#tabN").hidden=!F.length;$("#tabN").textContent=F.length;
  cur=Object.keys(S).length?rows(mode,S):[];let h="";
  if(mode=="walk"&&cur.length&&window.GaitSafety){const a=GaitSafety.assess(S);h=`<ul class="gsl">${a.items.map(m=>`<li><span class="gs-dot ${dot[m.s]}"></span><span><b>${esc(m.t)}</b><small>${esc(m.v)}</small></span>${m.k=="speed"&&!m.s?`<button class="btn" data-spd="1">Eintragen</button>`:`<em>${gw[m.s]}</em>`}</li>`).join("")}</ul><h3>Haltung und Beinachse</h3>`}
+ window.Body&&Body.sync(mode,S);
  $("#keysT").textContent=mode=="walk"?"Gangsicherheit":"Die 5 wichtigsten Werte";
  $("#keys").innerHTML=cur.length?h+cur.map(row).join(""):'<p class="muted">Hier stehen nach der Aufnahme die wichtigsten Werte.</p>';
  document.querySelector(".keyf").hidden=!cur.length;
@@ -52,6 +53,7 @@ $("#keys").addEventListener("click",e=>{const b=e.target.closest("button");if(!b
  if(b.dataset.need){A.setView(b.dataset.need);A.setTab("aufnahme");return}
  const x=cur.find(r=>r.k==b.dataset.k);if(!x)return;if(A.focus()==x.k||open==x.k){open=null;A.clearFocus();render();return}
  open=x.k;if(x.view)A.jump(x.view,x.k,x.sd,x.k=="trunk"?NaN:x.v);else{A.clearFocus();render()}});
+$("#toEx").onclick=()=>A.setTab("uebungen");
 $("#fazit").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)A.setTab(b.dataset.tab)});
 $("#nextView").onclick=()=>{const v=$("#nextView").dataset.v;v?A.setView(v):A.setTab("ergebnis")};
 /* Knie-Verlauf unter dem Video. Von vorne/hinten nur die Standphase: beim Schwingen verfälscht das gebeugte Knie den Wert */
@@ -77,5 +79,5 @@ function tick(t){if(!kc||A.tab()!="ergebnis"||A.res()!==kc.r)return;for(const s 
   const t0=kc.r.ser[g[0]].t,q=Math.max(0,Math.min(1,(t-t0)/(kc.r.ser[g[1]].t-t0)));let i=g[0];while(i<g[1]&&kc.r.ser[i+1].t<=t)i++;const a=kc.r.ser[i],b=kc.r.ser[Math.min(i+1,g[1])],u=b.t>a.t?Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t))):0;
   d.setAttribute("cx",kc.X(q));d.setAttribute("cy",kc.Y(a[s][kc.key]+(b[s][kc.key]-a[s][kc.key])*u));d.setAttribute("visibility","visible")}}
 const kro=new ResizeObserver(knee);kro.observe($("#kcS"));
-window.Result={render(){render();knee()},tick,reset(){open=null}};render();
+window.Result={row,rows,render(){render();knee()},tick,reset(){open=null}};render();
 })();

@@ -23,7 +23,7 @@ function compute(v){V[v].res=V[v].frames.length?LF.analyze(framesOf(v),{height:s
 function recompute(){for(const v in V)compute(v);renderAll()}
 function demoText(){return"Beispieldaten: simulierte "+(st.mode=="run"?"Läuferin":"Gehende")+(isSide()?", "+(st.view=="sideR"?"rechte":"linke")+" Seite":st.view=="front"?" von vorne":" von hinten")+", 178 cm, Laufband."}
 const hasVid=o=>!o.demo&&(o.video||o.frames.length);
-function renderTabs(){for(const v in VN){const b=$("#v-"+v);b.setAttribute("aria-selected",v==st.view);$("#vs-"+v).textContent=V[v].demo?"Beispiel":!hasVid(V[v])?"Kein Video":!V[v].res?"zu wenig erkannt":V[v].res.sum.unsure?"Schritte unsicher":"ausgewertet"}
+function renderTabs(){for(const v in VN){const b=$("#v-"+v);b.setAttribute("aria-selected",v==st.view);b.dataset.s=V[v].demo?"demo":!hasVid(V[v])?"none":!V[v].res||V[v].res.sum.unsure||V[v].res.sum.shaky?"warn":"ok";$("#vs-"+v).textContent=V[v].demo?"Beispiel":!hasVid(V[v])?"Kein Video":!V[v].res?"zu wenig erkannt":V[v].res.sum.unsure?"Schritte unsicher":"ausgewertet"}
  $("#srcT").textContent=vw().demo?demoText():hasVid(vw())?(vw().saved?"Gespeichertes Video":"Eigenes Video: "+vw().name)+(vw().res?" · ausgewertet mit "+vw().res.sum.fps+" Bildern/s":""):"Noch kein Video für diese Ansicht.";
  $("#slow").value=String(vw().slow||1);if(document.activeElement!==$("#spd"))$("#spd").value=vw().speed?String(vw().speed).replace(".",","):"";$("#delView").hidden=!hasVid(vw());$("#rerun").hidden=!vw().video;
  $("#mRun").setAttribute("aria-pressed",st.mode=="run");$("#mWalk").setAttribute("aria-pressed",st.mode=="walk");condShow()}
@@ -76,18 +76,19 @@ function watchVid(v){if(!v.requestVideoFrameCallback||v._w)return;v._w=true;cons
 /* aktuelles Bild und sein Zeitpunkt; ohne Zeitstempel (alte Browser) direkt aus dem Video */
 function shown(){const v=vw().video;if(!v)return{t:st.t,img:null};watchVid(v);const c=v.currentTime;return v._buf&&Math.abs(c-v._mt)<.14?{t:v._mt+.001,img:v._buf}:{t:Math.max(0,c-.012),img:v}}
 /* Skelett zu einem Zeitpunkt: zwischen den zwei benachbarten ausgewerteten Bildern gemittelt */
-function frameAt(t){const fr=vw().frames;if(!fr.length)return null;let lo=0,hi=fr.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(fr[m].t<=t+.0015)lo=m;else hi=m-1}
+const frameAt=t=>frameIn(vw(),t);
+function frameIn(o,t){const fr=o.frames;if(!fr.length)return null;let lo=0,hi=fr.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(fr[m].t<=t+.0015)lo=m;else hi=m-1}
  const a=fr[lo],b=fr[lo+1];if(Math.abs(a.t-t)>.25)return null;const u=b?Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t||1))):0;let f=a;
  if(b&&u>.08&&b.t-a.t<.15){const mx=(p,q)=>({...p,x:p.x+(q.x-p.x)*u,y:p.y+(q.y-p.y)*u}),sd=s=>{const o={};for(const k in a[s])o[k]=b[s][k]?mx(a[s][k],b[s][k]):a[s][k];return o};f={...a,L:sd("L"),R:sd("R"),nose:a.nose&&b.nose?mx(a.nose,b.nose):a.nose}}
- return vw().eswap?{...f,L:f.R,R:f.L}:f}
+ return o.eswap?{...f,L:f.R,R:f.L}:f}
 function nearSer(r,t){const s=r.ser;let lo=0,hi=s.length-1;while(lo<hi){const m=(lo+hi)>>1;if(s[m].t<t)lo=m+1;else hi=m}return lo&&t-s[lo-1].t<s[lo].t-t?s[lo-1]:s[lo]}
 function label(t,x,y,a){ctx.textAlign=a||"left";ctx.strokeText(t,x,y);ctx.fillText(t,x,y)}
 function draw(){
  const dpr=devicePixelRatio||1,W=cv.clientWidth,Hh=cv.clientHeight;if(!W)return;if(cv.width!=Math.round(W*dpr)||cv.height!=Math.round(Hh*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,Hh);const o=vw(),cur=shown(),F=fit(),P=p=>[F.ox+p.x*F.s,F.oy+p.y*F.s];
  if(colN--<=0){const cs=getComputedStyle(document.documentElement);col={tar:cs.getPropertyValue("--tar").trim()||"#de6e3a",far:cs.getPropertyValue("--far").trim()||"#9aa3ae"};colN=60}
- if(o.video){ctx.fillStyle="#f6f0ea";ctx.fillRect(0,0,W,Hh);if(o.video.readyState>=2)ctx.drawImage(cur.img,F.ox,F.oy,F.w*F.s,F.h*F.s)}
- else if(!o.demo){ctx.fillStyle="#f6f0ea";ctx.fillRect(0,0,W,Hh);ctx.textAlign="center";ctx.fillStyle="#1c1d20";ctx.font="700 26px 'Barlow Condensed',sans-serif";if(o.frames.length){ctx.font="500 14px Barlow,sans-serif";ctx.fillStyle="#6a6660";ctx.textAlign="left";ctx.fillText(o.loading||!o.saved?"Video wird geladen …":"Nur Bewegungsdaten",14,26)}else ctx.fillText("Noch kein Video für „"+VN[st.view]+"“",W/2,Hh/2-8);if(!o.frames.length){ctx.font="500 16px Barlow,sans-serif";ctx.fillStyle="#6a6660";ctx.fillText("Im Reiter „Aufnahme“ aufnehmen oder auswählen",W/2,Hh/2+20)}}
+ if(o.video){ctx.fillStyle="#f1f2f3";ctx.fillRect(0,0,W,Hh);if(o.video.readyState>=2)ctx.drawImage(cur.img,F.ox,F.oy,F.w*F.s,F.h*F.s)}
+ else if(!o.demo){ctx.fillStyle="#f1f2f3";ctx.fillRect(0,0,W,Hh);ctx.textAlign="center";ctx.fillStyle="#1c1d20";ctx.font="700 26px 'Barlow Condensed',sans-serif";if(o.frames.length){ctx.font="500 14px Barlow,sans-serif";ctx.fillStyle="#6a6660";ctx.textAlign="left";ctx.fillText(o.loading||!o.saved?"Video wird geladen …":"Nur Bewegungsdaten",14,26)}else ctx.fillText("Noch kein Video für „"+VN[st.view]+"“",W/2,Hh/2-8);if(!o.frames.length){ctx.font="500 16px Barlow,sans-serif";ctx.fillStyle="#6a6660";ctx.fillText("Im Reiter „Aufnahme“ aufnehmen oder auswählen",W/2,Hh/2+20)}}
  else{const g=ctx.createLinearGradient(0,0,0,Hh);g.addColorStop(0,"#ffffff");g.addColorStop(1,"#fbe8dc");ctx.fillStyle=g;ctx.fillRect(0,0,W,Hh);const gy=F.oy+640*F.s;
   if(isSide()){ctx.fillStyle="#efd9c9";ctx.fillRect(F.ox+120*F.s,gy,760*F.s,18*F.s);ctx.fillStyle="#de6e3a";ctx.fillRect(F.ox+120*F.s,gy,760*F.s,3*F.s);const off=(st.t*3.2*300*F.s)%(60*F.s);ctx.fillStyle="#e3c6b2";for(let x=F.ox+120*F.s-off;x<F.ox+880*F.s;x+=60*F.s)if(x>F.ox+120*F.s)ctx.fillRect(x,gy+8*F.s,22*F.s,3*F.s)}
   else{ctx.fillStyle="#efd9c9";ctx.beginPath();ctx.moveTo(F.ox+380*F.s,gy-40*F.s);ctx.lineTo(F.ox+620*F.s,gy-40*F.s);ctx.lineTo(F.ox+680*F.s,gy+20*F.s);ctx.lineTo(F.ox+320*F.s,gy+20*F.s);ctx.fill();ctx.strokeStyle="#de6e3a";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(F.ox+500*F.s,gy-40*F.s);ctx.lineTo(F.ox+500*F.s,gy+20*F.s);ctx.stroke()}}
@@ -119,7 +120,7 @@ function focusDraw(f,k,P,F){const hp=mid(f.L.hip,f.R.hip),r=vw().res,dash=(pts,c
  ctx.save();const B="#1588b3";
  if(st.focus=="drop"){const d=Math.abs(f.L.hip.x-f.R.hip.x)*1.1;dash([{x:hp.x-d,y:hp.y},{x:hp.x+d,y:hp.y}],B,[8,6]);const a=f.L.hip,b=f.R.hip,m=(b.y-a.y)/((b.x-a.x)||1);dash([{x:hp.x-d,y:hp.y-m*d},{x:hp.x+d,y:hp.y+m*d}],B)}
  if(st.focus=="over"&&r&&r.near){const j=f[r.near];dash([hp,{x:hp.x,y:j.he.y}],B,[8,6]);dash([{x:hp.x,y:j.he.y},j.he],B);const[x,y]=P({x:(hp.x+j.he.x)/2,y:j.he.y});if(Math.abs(st.t-st.focusT)<.02)tag(f0(st.focusVal)+" cm",x,y+26,"center")}
- if(st.focus=="trunk"){const sh=mid(f.L.sh,f.R.sh),h=hp.y-sh.y;dash([hp,{x:hp.x,y:hp.y-h*1.15}],B,[8,6]);dash([hp,sh],B)}
+ if(st.focus=="trunk"||st.focus=="lean"){const sh=mid(f.L.sh,f.R.sh),h=hp.y-sh.y;dash([hp,{x:hp.x,y:hp.y-h*1.15}],B,[8,6]);dash([hp,sh],B)}
  if(st.focus=="valgus"){const s=st.focusSide||"R",j=f[s];dash([j.hip,j.an],B,[8,6]);dash([j.hip,j.kn,j.an],B)}
  ctx.restore()}
 function setRead(k){const r=vw().res,tt=st.t/slowK(st.view),on=sd=>r&&r.segs[sd].some(([a,b])=>r.ser[a].t<=tt&&tt<=r.ser[b].t);
@@ -140,7 +141,7 @@ function loop(now){const dt=Math.min(.1,(now-st.last)/1000),o=vw();st.last=now;
  else if(o.video&&!o.video.paused)o.video.pause();
  requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-const setPlay=p=>{st.playing=p;if(p&&st.focus){st.focus=null;window.Result&&Result.render()}$("#play").textContent=p?"Pause":"Abspielen"};
+const setPlay=p=>{st.playing=p;if(p&&st.focus){st.focus=null;window.Result&&Result.render()}$("#play").innerHTML=p?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>';$("#play").setAttribute("aria-label",p?"Pause":"Abspielen")};
 $("#play").onclick=()=>setPlay(!st.playing);
 $("#scrub").oninput=e=>{setPlay(false);st.t=e.target.value/1000*dur();if(vw().video)vw().video.currentTime=st.t};
 $("#speed").onchange=e=>{st.speed=+e.target.value};
@@ -314,15 +315,17 @@ function cleanSum(v){return V[v].res?sumJson(V[v].res,+V[v].speed>0?+V[v].speed:
 function sumJson(res,sp){const s=res.sum,o={calc:CALC,near:res.near,steps:res.steps.length,speed:sp,stepLen:sp&&s.cad>0?Math.round(sp/3.6*60/s.cad*100)/100:null};for(const k in s)o[k]=typeof s[k]=="number"?(Number.isFinite(s[k])?Math.round(s[k]*100)/100:null):s[k];return o}
 window.Ana={VN,bv,f0,esc,
  demo(){window.Plan&&Plan.set(null);for(const k in V){if(V[k].video)V[k].video.pause();Object.assign(V[k],EMPTY,{frames:LF.synth(st.mode,bv(k)),demo:true})}st.view="sideR";st.t=0;st.client="Beispiel Läuferin";st.height=178;st.date=new Date();$("#hgt").value=178;$("#note").value="";recompute()},
- res:()=>vw().res,mode:()=>st.mode,view:()=>st.view,tab:()=>st.tab,setTab,setView,sums,isDemo:()=>Object.values(V).some(o=>o.demo),
+ res:()=>vw().res,
+ /* Bewegungsdaten einer Ansicht für die Körper-Figur (Zeit wie in res.ser) */
+ body:v=>V[v].res?{res:V[v].res,at:t=>frameIn(V[v],t*slowK(v))}:null,now:()=>st.t/slowK(st.view),pause(){setPlay(false)},mode:()=>st.mode,view:()=>st.view,tab:()=>st.tab,setTab,setView,sums,isDemo:()=>Object.values(V).some(o=>o.demo),
  focus:()=>st.focus,clearFocus(){st.focus=null},
  warm(){getPose().catch(()=>{})},
  /* zur Ansicht wechseln und im Video zu dem Schritt springen, der dem angezeigten Wert am nächsten kommt */
- jump(view,key,side,val){if(st.busy||!V[view]||!V[view].res)return;setView(view);const r=V[view].res,m={drop:"drop",valgus:"fppa",over:"over",trunk:"over"}[key];
+ jump(view,key,side,val,stay){if(st.busy||!V[view]||!V[view].res)return;setView(view);const r=V[view].res,m={drop:"drop",valgus:"fppa",over:"over",trunk:"over",lean:"lean",kSt:"kSt",kSw:"kSt"}[key];
   const ss=r.steps.filter(x=>!side||bv(view)=="side"||x.side==side);if(!ss.length)return;const x=ss.reduce((a,b)=>Math.abs(b[m]-val)<Math.abs(a[m]-val)?b:a);let i=x.i;
-  if(m!="over"){const g=r.segs[x.side].find(g=>g[0]==x.i);if(g)for(let j=g[0];j<=g[1];j++)if(r.ser[j][x.side][m]>r.ser[i][x.side][m])i=j}
+  const qk={kSt:"knee",kSw:"knee"}[key]||m;if(m!="over"){const gi=r.segs[x.side].findIndex(g=>g[0]==x.i),g=r.segs[x.side][gi],nx=r.segs[x.side][gi+1],a=key=="kSw"&&g?g[1]:g&&g[0],b=key=="kSw"?nx?nx[0]:a:key=="kSt"&&g?Math.round((g[0]+g[1])/2):g&&g[1];if(g){i=a;for(let j=a;j<=b;j++)if(r.ser[j][x.side][qk]>r.ser[i][x.side][qk])i=j}}
   setPlay(false);st.focus=key;st.focusSide=side||r.near;st.focusVal=val;st.t=st.focusT=r.ser[i].t*slowK(view)+.004;if(vw().video)vw().video.currentTime=st.t;window.Result&&Result.render();
-  const b=$("#stage").getBoundingClientRect();if(b.top<0||b.bottom>innerHeight)$("#sbox").scrollIntoView({block:"start",behavior:"smooth"})},snapshot,reportData,unpack:unpackFrames,
+  const b=$("#stage").getBoundingClientRect();if(!stay&&(b.top<0||b.bottom>innerHeight))$("#sbox").scrollIntoView({block:"start",behavior:"smooth"})},snapshot,reportData,unpack:unpackFrames,
  open(o){gen++;for(const k in V){if(V[k].video){V[k].video.pause();if(V[k].video.src.startsWith("blob:"))URL.revokeObjectURL(V[k].video.src)}Object.assign(V[k],EMPTY,{frames:[]})}
   st.mode=o.mode||"run";st.client=o.client||"";st.height=o.height||178;st.date=o.date?new Date(o.date+"T12:00:00"):new Date();st.view=st.mode=="walk"?"back":"sideR";st.t=0;st.marks=[];st.lines=[];showClr();$("#hgt").value=st.height;$("#note").value=o.note||"";setBig(false);say("");window.Plan&&Plan.set(o.plan||null);st.focus=null;window.Result&&Result.reset();$("#toolbox").hidden=true;$("#tools").classList.remove("on");$("#tools").setAttribute("aria-expanded",false);setLineMode(false);setTab(o.tab||"ergebnis",true);recompute()},
  /* Werte und Skelett sofort zeigen; das Video kommt nach: erst die sichtbare Ansicht, danach die übrigen */

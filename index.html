@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/app.css?v=13">
+<link rel="stylesheet" href="css/app.css?v=14">
 </head>
 <body>
 
@@ -142,7 +142,6 @@
   <button role="tab" id="tab-details" aria-selected="false">Details</button>
 </div></nav>
 <main class="band ses">
-  <div class="wrap fazit" id="fazit" data-in="ergebnis" aria-live="polite"></div>
   <div class="wrap main" data-in="aufnahme ergebnis details">
     <section aria-label="Video und Skelett" class="sbox" id="sbox">
       <div class="views" role="tablist" aria-label="Kameraperspektive">
@@ -157,8 +156,8 @@
         <div class="over" id="over"><div><div id="ovT" style="font-weight:600">Bewegung wird erkannt …</div><div class="bar"><i id="ovB"></i></div><div id="ovS" class="small" style="opacity:.8"></div></div></div>
       </div>
       <div class="ctl play">
-        <button class="btn pri" id="play" aria-label="Wiedergabe">Pause</button>
-        <button class="btn fstep" id="fPrev" aria-label="Ein Bild zurück" title="Ein Bild zurück">◀</button><button class="btn fstep" id="fNext" aria-label="Ein Bild vor" title="Ein Bild vor">▶</button>
+        <button class="btn pri" id="play" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg></button>
+        <button class="btn fstep" id="fPrev" aria-label="Ein Bild zurück" title="Ein Bild zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="btn fstep" id="fNext" aria-label="Ein Bild vor" title="Ein Bild vor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Zeitpunkt">
         <select id="speed" class="btn" aria-label="Geschwindigkeit"><option value="1">1×</option><option value="0.5">0,5×</option><option value="0.25" selected>0,25×</option></select>
       </div>
@@ -202,11 +201,17 @@
       </details>
     </aside>
 
-    <aside class="panel" data-in="ergebnis" aria-label="Die wichtigsten Werte">
-      <h2 id="keysT">Die 5 wichtigsten Werte</h2>
-      <div id="keys"></div>
-      <p class="small muted keyf">Wert antippen: Das Video springt zur passenden Stelle.</p>
-    </aside>
+    <aside class="panel erg" data-in="ergebnis" aria-label="Ergebnis"><div class="ergi">
+      <div class="fazit" id="fazit" aria-live="polite"></div>
+      <div class="bodyw" id="bodyW">
+        <canvas id="body" aria-hidden="true"></canvas>
+        <div class="zl" id="zl" role="group" aria-label="Körperteile"></div>
+        <button class="btn zback" id="zBack" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Ganzer Körper</button>
+      </div>
+      <div class="zd" id="zd" hidden></div>
+      <div id="keysW" hidden><h2 id="keysT">Die 5 wichtigsten Werte</h2><div id="keys"></div><p class="small muted keyf">Wert antippen: Das Video springt zur passenden Stelle.</p></div>
+      <div class="foot"><div class="seg" role="group" aria-label="Darstellung"><button id="mBody" aria-pressed="true">Körper</button><button id="mKeys" aria-pressed="false">Werte</button></div><button class="btn pri" id="toEx">Passende Übungen</button></div>
+    </div></aside>
 
     <aside class="panel" data-in="details" aria-label="Alle Kennwerte dieser Ansicht">
       <h2>Alle Werte dieser Ansicht</h2>
@@ -284,25 +289,26 @@
   </div>
 </div>
 
-<footer class="band" style="background:var(--pan);padding-block:20px">
+<footer class="band">
   <div class="wrap small muted">Laufschule Langefit · Videos und Messwerte liegen in der Datenbank der Laufschule (Supabase, EU-Rechenzentrum) und sind nur für angemeldete Teammitglieder sichtbar.</div>
 </footer>
 
-<script src="config.js?v=13"></script>
-<script src="lib/supabase.js?v=13"></script>
+<script src="config.js?v=14"></script>
+<script src="lib/supabase.js?v=14"></script>
 <script src="mp/pose.js"></script>
-<script src="js/core.js?v=13"></script>
-<script src="js/skel.js?v=13"></script>
-<script src="js/gaitsafety.js?v=13"></script>
-<script src="js/advice.js?v=13"></script>
-<script src="js/report.js?v=13"></script>
-<script src="js/plan.js?v=13"></script>
-<script src="js/analysis.js?v=13"></script>
-<script src="js/result.js?v=13"></script>
-<script src="js/compare.js?v=13"></script>
-<script src="js/livemetrics.js?v=13"></script>
-<script src="js/livecam.js?v=13"></script>
-<script src="js/live.js?v=13"></script>
-<script src="js/app.js?v=13"></script>
+<script src="js/core.js?v=14"></script>
+<script src="js/skel.js?v=14"></script>
+<script src="js/gaitsafety.js?v=14"></script>
+<script src="js/advice.js?v=14"></script>
+<script src="js/report.js?v=14"></script>
+<script src="js/plan.js?v=14"></script>
+<script src="js/analysis.js?v=14"></script>
+<script src="js/result.js?v=14"></script>
+<script src="js/body.js?v=14"></script>
+<script src="js/compare.js?v=14"></script>
+<script src="js/livemetrics.js?v=14"></script>
+<script src="js/livecam.js?v=14"></script>
+<script src="js/live.js?v=14"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>
