@@ -293,7 +293,9 @@ async function snapshot(view){await loadVid(view);const o=V[view],r=o.res;if(!r|
   Skel.draw(g,f,p=>[p.x*sc,p.y*sc],{near,frontal:!side,lw:Math.max(3,W/150),tar:col.tar,far:col.far,labels,font:Math.max(14,Math.round(W/40)),trunk:useVideo&&o.video?"#f2f2f0":"#3a3c40"});return c.toDataURL("image/jpeg",.85)};
  try{return await paint(true)}catch(e){try{return await paint(false)}catch(e2){return null}}}
 function sumsOf(list){const o={};for(const v of list)if(V[v].res){const si=speedInfo(v);o[v]={...V[v].res.sum,speed:si?si.sp:NaN,stepLen:si?si.step:NaN}}return o}
-function sums(){const own=Object.keys(V).filter(v=>!V[v].demo&&V[v].res);return sumsOf(own.length?own:Object.keys(V).filter(v=>V[v].demo&&V[v].res))}
+/* Ansichten mit unbrauchbarer Erkennung zählen nicht fürs Ergebnis */
+const badViews=()=>Object.keys(V).filter(v=>!V[v].demo&&V[v].res&&V[v].res.sum.unsure);
+function sums(){const own=Object.keys(V).filter(v=>!V[v].demo&&V[v].res),bad=badViews();return sumsOf(own.length?own.filter(v=>!bad.includes(v)):Object.keys(V).filter(v=>V[v].demo&&V[v].res))}
 async function reportData(){const S=sums(),out=[];for(const v of Object.keys(VN))if(S[v])out.push({view:v,sum:S[v],img:await snapshot(v)});
  return{client:st.client||"–",date:st.date,mode:st.mode,height:st.height,note:$("#note").value,extra:window.Plan?Plan.extra():"",findings:window.Plan?Plan.selected():[],views:out}}
 $("#custRep").onclick=async()=>{if(!Object.keys(sums()).length){say("Noch keine Auswertung.",true);return}
@@ -315,7 +317,7 @@ function cleanSum(v){return V[v].res?sumJson(V[v].res,+V[v].speed>0?+V[v].speed:
 function sumJson(res,sp){const s=res.sum,o={calc:CALC,near:res.near,steps:res.steps.length,speed:sp,stepLen:sp&&s.cad>0?Math.round(sp/3.6*60/s.cad*100)/100:null};for(const k in s)o[k]=typeof s[k]=="number"?(Number.isFinite(s[k])?Math.round(s[k]*100)/100:null):s[k];return o}
 window.Ana={VN,bv,f0,esc,
  demo(){window.Plan&&Plan.set(null);for(const k in V){if(V[k].video)V[k].video.pause();Object.assign(V[k],EMPTY,{frames:LF.synth(st.mode,bv(k)),demo:true})}st.view="sideR";st.t=0;st.client="Beispiel Läuferin";st.height=178;st.date=new Date();$("#hgt").value=178;$("#note").value="";recompute()},
- res:()=>vw().res,
+ res:()=>vw().res,badViews,
  /* Bewegungsdaten einer Ansicht für die Körper-Figur (Zeit wie in res.ser) */
  body:v=>V[v].res?{res:V[v].res,at:t=>frameIn(V[v],t*slowK(v))}:null,now:()=>st.t/slowK(st.view),pause(){setPlay(false)},mode:()=>st.mode,view:()=>st.view,tab:()=>st.tab,setTab,setView,sums,isDemo:()=>Object.values(V).some(o=>o.demo),
  focus:()=>st.focus,clearFocus(){st.focus=null},
