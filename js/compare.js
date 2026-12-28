@@ -51,10 +51,12 @@ for(const v in VN)$("#c-"+v).onclick=()=>{if(C&&C.v[v])setView(v)};
 /* Tabelle */
 const ROWS_SIDE=[["speed","Tempo","km/h",1,null],["stepLen","Schrittlänge","m",2,null],["cad","Kadenz","Schritte/min",0,"cad"],["ct","Bodenkontaktzeit","ms",0,"ct"],["kIC","Kniebeugung beim Aufsatz","°",0,"kIC"],["kSt","Kniebeugung max. Stütz","°",0,"kSt"],["over","Ferse vor Hüfte","cm",0,"over"],["shank","Unterschenkelwinkel","°",1,"shank"],["trunk","Rumpfvorlage","°",1,"trunk"],["osc","Vertikale Oszillation","cm",1,"osc"]];
 const ROWS_FRONT=[["speed","Tempo","km/h",1,null],["cad","Kadenz","Schritte/min",0,"cad"],["aR","Knie nach innen rechts","°",1,"fppa"],["aL","Knie nach innen links","°",1,"fppa"],["dR","Becken (Stand rechts)","°",1,"drop"],["dL","Becken (Stand links)","°",1,"drop"],["lean","Rumpf seitlich","°",1,"lean"],["sw","Spurbreite","cm",0,"sw"],["osc","Vertikale Oszillation","cm",1,"osc"]];
+/* kleinere Unterschiede liegen im Bereich der Messunschärfe */
+const TOL={cad:2,ct:12,kIC:2,kSt:2,over:2,shank:2,trunk:1,osc:.5,aR:1.5,aL:1.5,dR:1,dL:1,lean:1,sw:1.5};
 const dist=(v,r)=>!r||!Number.isFinite(v)?NaN:r[0]!=null&&v<r[0]?r[0]-v:r[1]!=null&&v>r[1]?v-r[1]:0;
 function renderTable(){const c=cur();if(!c){$("#cmpRows").innerHTML="";return}const R=LF.ref(C.mode,view),rows=bv(view)=="side"?ROWS_SIDE:ROWS_FRONT;
  $("#cmpRows").innerHTML=rows.filter(r=>Number.isFinite(c.a.sum[r[0]])||Number.isFinite(c.b.sum[r[0]])).map(([k,l,u,d,rk])=>{const a=c.a.sum[k],b=c.b.sum[k],r=rk?R[rk]:null,da=dist(a,r),db=dist(b,r);
-  let cls="",txt="";if(Number.isFinite(da)&&Number.isFinite(db)){if(db<da-1e-9){cls="ok";txt="besser"}else if(db>da+1e-9){cls="hi";txt="schlechter"}else txt=db==0?"im Bereich":"gleich"}
+  let cls="",txt="";if(Number.isFinite(da)&&Number.isFinite(db)){const tol=(TOL[k]||0)*(LF.rough(k,c.a.sum)||LF.rough(k,c.b.sum)?2:1);if(Math.abs(b-a)<tol)txt="kaum verändert";else if(db<da-1e-9){cls="ok";txt="besser"}else if(db>da+1e-9){cls="hi";txt="schlechter"}else txt=db==0?"im Bereich":"gleich"}
   const dl=Number.isFinite(a)&&Number.isFinite(b)?(b-a>=0?"+":"−")+f0(Math.abs(b-a),d):"–";
   return`<tr><td>${l}</td><td>${f0(a,d)}</td><td>${f0(b,d)}</td><td>${dl} ${Number.isFinite(a)&&Number.isFinite(b)?u:""}</td><td class="chip ${cls}" style="text-align:left">${txt}</td></tr>`}).join("")}
 /* Kurven übereinander */

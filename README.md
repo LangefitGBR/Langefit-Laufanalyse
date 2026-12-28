@@ -51,7 +51,7 @@ Im Kundenprofil oder im Termin „Live-Feedback“ antippen. Das Tablet zeigt da
 Für Laufen braucht die Erkennung mindestens etwa 10 Bilder pro Sekunde; schafft das Gerät weniger, zeigt die App das an, statt einen falschen Wert anzuzeigen.
 
 ## Gangsicherheit
-Bei Gehanalysen erscheint automatisch der Abschnitt „Gangsicherheit“. Er ordnet Gehtempo (wenn das Laufband-Tempo eingetragen ist), Gleichmäßigkeit der Schritte, Seitenunterschied, seitliches Ausweichen des Oberkörpers, Spur der Füße und Kadenz nach Merkmalen ein, die in Studien mit Stürzen zusammenhängen. Bei mehreren Hinweisen schlägt die App unter „Auffälligkeiten und Übungen“ Kraft- und Gleichgewichtsübungen vor. Das ist kein standardisierter Sturztest. Die Grenzwerte stehen am Anfang von `js/gaitsafety.js`.
+Bei Gehanalysen erscheint automatisch der Abschnitt „Gangsicherheit“. Er ordnet Gehtempo (wenn das Laufband-Tempo eingetragen ist), Gleichmäßigkeit der Schritte, Seitenunterschied, seitliches Ausweichen des Oberkörpers, Spur der Füße und Kadenz nach Merkmalen ein, die in Studien mit Stürzen zusammenhängen. Bei mehreren Hinweisen schlägt die App unter „Auffälligkeiten und Übungen“ Kraft- und Gleichgewichtsübungen vor. Schlurfender Gang wird über den Fußweg statt über die Fußhöhe erkannt („Füße abheben“). Im Reiter „Aufnahme“ lässt sich antippen, ob sich die Person festhält oder eine Gehhilfe nutzt; das steht dann in der Notiz und im Ergebnis. Das ist kein standardisierter Sturztest. Die Grenzwerte stehen am Anfang von `js/gaitsafety.js`.
 
 ## Grenzen
 - Zweidimensionale Schätzung aus einem Video; keine Diagnose.
@@ -64,6 +64,7 @@ Bei Gehanalysen erscheint automatisch der Abschnitt „Gangsicherheit“. Er ord
 | `index.html`, `css/app.css` | Oberfläche |
 | `js/core.js` | Analyse-Kern: Schritte, Winkel, Kennwerte, Orientierungswerte |
 | `js/analysis.js` | Analyse-Ansicht: Video, Skelett, Kurven, Export |
+| `js/result.js` | Ergebnisseite: Fazit, die wichtigsten Werte, Hinweise zur nächsten Aufnahme |
 | `js/app.js` | Anmeldung, Kund:innen, Termine, Speichern |
 | `supabase/schema.sql` | Tabellen, Zugriffsregeln, Speicher (Neuinstallation) |
 | `supabase/update-2026-12.sql` | Update für bestehende Installationen: Sicherheit |

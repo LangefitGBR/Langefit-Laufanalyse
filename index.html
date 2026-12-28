@@ -14,24 +14,23 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/app.css?v=11">
+<link rel="stylesheet" href="css/app.css?v=12">
 </head>
 <body>
 
-<header class="top band" style="padding-bottom:0">
+<header class="top">
   <div class="wrap">
-    <div class="lockup">
-      <a href="#kunden" aria-label="Zur Kundenliste"><img class="logo" src="img/logo.png" alt="Lange fit – Fitness, Gesundheit, Beratung"></a>
-      <div><div class="brand" id="crumbs">Laufschule Langefit</div><h1 id="title">Lauf- und Ganganalyse</h1></div>
-    </div>
+    <a class="home" href="#kunden" aria-label="Zur Kundenliste"><img class="logo" src="img/logo.png" alt="Lange fit – Fitness, Gesundheit, Beratung"></a>
+    <div class="ttl"><div class="brand" id="crumbs">Laufschule Langefit</div><h1 id="title">Lauf- und Ganganalyse</h1></div>
+    <span class="save" id="saveState" role="status"></span>
     <div class="acts">
       <div class="acts" id="actClients" hidden>
-        <button class="btn" id="newClientBtn">Neue Person</button>
+        <button class="btn pri" id="newClientBtn">Neue Person</button>
       </div>
       <div class="acts" id="actClient" hidden>
-        <button class="btn" id="newRun">Neuer Termin: Laufen</button>
-        <button class="btn ghost" id="newWalk">Gehen</button>
-        <button class="btn ghost" id="liveBtnClient">Live-Feedback</button>
+        <button class="btn pri" id="newRun">Neuer Termin: Laufen</button>
+        <button class="btn" id="newWalk">Gehen</button>
+        <button class="btn" id="liveBtnClient">Live-Feedback</button>
       </div>
       <div class="acts" id="actSession" hidden>
         <div class="seg" role="group" aria-label="Bewegungsart">
@@ -39,15 +38,8 @@
           <button id="mWalk" aria-pressed="false">Gehen</button>
         </div>
         <button class="btn" id="liveBtnSession">Live-Feedback</button>
-        <label class="btn" for="rec" style="display:inline-flex;align-items:center">Video aufnehmen</label>
-        <input id="rec" type="file" accept="video/*" capture="environment" hidden>
-        <label class="btn ghost" for="file" style="display:inline-flex;align-items:center">Video wählen</label>
-        <input id="file" type="file" accept="video/*" hidden>
       </div>
     </div>
-  </div>
-  <div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0 26px">
-    <span class="save" id="saveState" role="status"></span>
     <span class="who-am" id="whoAm" hidden><span id="whoMail"></span><button id="logout">Abmelden</button></span>
   </div>
 </header>
@@ -101,10 +93,10 @@
       </form>
     </aside>
     <section>
-      <h2>Verlauf</h2>
+      <h2 id="trendT">Verlauf</h2>
       <div class="trend" id="trend"></div>
       <div class="ctl" style="margin:0 0 6px"><button class="btn pri" id="cmpGo" disabled>Vorher-nachher vergleichen</button><span class="small muted" id="cmpHint">Zwei Termine anhaken</span></div>
-      <div class="scroll"><table class="sess"><thead><tr><th></th><th>Datum</th><th>Art</th><th>Videos</th><th>Tempo</th><th>Kadenz</th><th>Schrittlänge</th><th>Knie Aufsatz R / L</th><th>Knie innen R / L</th><th>Becken R / L</th></tr></thead><tbody id="sessRows"></tbody></table></div>
+      <div class="scroll"><table class="sess"><thead><tr><th></th><th>Datum</th><th>Videos</th><th>Tempo</th><th>Becken<br>R / L</th><th>Kadenz</th><th>Knie innen<br>R / L</th><th>Fuß vor Hüfte<br>R / L</th><th>Rumpf</th></tr></thead><tbody id="sessRows"></tbody></table></div>
       <p class="muted small" id="sessEmpty" hidden>Noch keine Termine. Oben „Neuer Termin“ antippen.</p>
     </section>
   </div>
@@ -142,9 +134,16 @@
 </main>
 
 <!-- Termin / Analyse -->
-<div id="scrSession" hidden>
-<main class="band" style="padding-top:24px">
-  <div class="wrap main">
+<div id="scrSession" data-tab="ergebnis" hidden>
+<nav class="tabs" aria-label="Bereiche des Termins"><div class="wrap" role="tablist">
+  <button role="tab" id="tab-aufnahme" aria-selected="false">Aufnahme</button>
+  <button role="tab" id="tab-ergebnis" aria-selected="true">Ergebnis</button>
+  <button role="tab" id="tab-uebungen" aria-selected="false">Übungen<i id="tabN" hidden></i></button>
+  <button role="tab" id="tab-details" aria-selected="false">Details</button>
+</div></nav>
+<main class="band ses">
+  <div class="wrap fazit" id="fazit" data-in="ergebnis" aria-live="polite"></div>
+  <div class="wrap main" data-in="aufnahme ergebnis details">
     <section aria-label="Video und Skelett" class="sbox" id="sbox">
       <div class="views" role="tablist" aria-label="Kameraperspektive">
         <button role="tab" id="v-sideR" aria-selected="true">Seite rechts<small id="vs-sideR">Beispiel</small></button>
@@ -154,96 +153,107 @@
       </div>
       <div class="stage" id="stage">
         <canvas id="cv"></canvas>
+        <div class="stb"><button class="btn" id="tools" aria-expanded="false" aria-controls="toolbox">Werkzeuge</button><button class="btn" id="big">Großansicht</button></div>
         <div class="over" id="over"><div><div id="ovT" style="font-weight:600">Bewegung wird erkannt …</div><div class="bar"><i id="ovB"></i></div><div id="ovS" class="small" style="opacity:.8"></div></div></div>
       </div>
-      <div class="ctl">
-        <button class="btn" id="play" aria-label="Wiedergabe">Pause</button>
+      <div class="ctl play">
+        <button class="btn pri" id="play" aria-label="Wiedergabe">Pause</button>
         <button class="btn fstep" id="fPrev" aria-label="Ein Bild zurück" title="Ein Bild zurück">◀</button><button class="btn fstep" id="fNext" aria-label="Ein Bild vor" title="Ein Bild vor">▶</button>
         <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Zeitpunkt">
         <select id="speed" class="btn" aria-label="Geschwindigkeit"><option value="1">1×</option><option value="0.5">0,5×</option><option value="0.25" selected>0,25×</option></select>
+      </div>
+      <div class="ctl" id="toolbox" hidden>
         <button class="btn" id="mark">Winkel messen</button>
         <button class="btn" id="lines">Hilfslinien</button><button class="btn" id="linesClr" hidden>Linien löschen</button>
         <button class="btn" id="swap" title="Falls die Erkennung links und rechts vertauscht">L/R tauschen</button>
-        <button class="btn" id="big">Großansicht</button>
       </div>
       <div class="read" id="read"></div>
       <div class="src muted" id="src"><span class="lgd"><i style="background:var(--tar)"></i>Rechts</span><span class="lgd"><i style="background:var(--far)"></i>Links</span><span id="srcT"></span></div>
     </section>
-    <aside class="panel" aria-label="Kennwerte">
-      <div class="who">
-        <label class="fld" style="margin:0"><span>Körpergröße (cm)</span><input id="hgt" type="number" min="100" max="230" value="178" inputmode="numeric"></label>
-        <label class="fld" style="margin:0"><span>Tempo dieser Ansicht (km/h)</span><input id="spd" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 10,5"></label>
-        <label class="fld" style="margin:0"><span>Aufnahme dieser Ansicht</span><select id="slow"><option value="1">Normal (30–60 fps)</option><option value="4">Zeitlupe 120 fps</option><option value="8">Zeitlupe 240 fps</option></select></label>
-        <label class="fld" style="margin:0"><span>Erkennung</span><select id="acc"><option value="1">Standard (schneller)</option><option value="2">Hohe Genauigkeit (2–3× langsamer)</option></select></label>
+
+    <aside class="panel" data-in="aufnahme" aria-label="Aufnahme">
+      <h2 id="recT">Seite rechts aufnehmen</h2>
+      <p class="small muted" id="recH"></p>
+      <div class="recb">
+        <label class="btn pri" for="rec">Video aufnehmen</label><input id="rec" type="file" accept="video/*" capture="environment" hidden>
+        <label class="btn" for="file">Video wählen</label><input id="file" type="file" accept="video/*" hidden>
       </div>
+      <button class="btn next" id="nextView" hidden></button>
+      <div class="who">
+        <label class="fld" style="margin:0"><span>Tempo dieser Ansicht (km/h)</span><input id="spd" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 10,5"></label>
+        <label class="fld" style="margin:0"><span>Körpergröße (cm)</span><input id="hgt" type="number" min="100" max="230" value="178" inputmode="numeric"></label>
+      </div>
+      <div id="condW" hidden><span class="small muted">Bedingungen (wichtig für den Vergleich)</span><div class="cond" id="cond"><button data-c="festgehalten" aria-pressed="false">Hält sich fest</button><button data-c="Gehhilfe" aria-pressed="false">Gehhilfe</button><button data-c="Schmerzen" aria-pressed="false">Schmerzen</button><button data-c="barfuß" aria-pressed="false">Barfuß</button></div></div>
+      <details class="fold"><summary>Einstellungen für Aufnahme und Erkennung</summary>
+        <div class="who" style="margin:12px 0 0">
+          <label class="fld" style="margin:0"><span>Aufnahme dieser Ansicht</span><select id="slow"><option value="1">Normal (30–60 Bilder/s)</option><option value="4">Zeitlupe 120 Bilder/s</option><option value="8">Zeitlupe 240 Bilder/s</option></select></label>
+          <label class="fld" style="margin:0"><span>Erkennung</span><select id="acc"><option value="1">Standard (schneller)</option><option value="2">Hohe Genauigkeit (2–3× langsamer)</option></select></label>
+        </div>
+        <div class="ctl"><button class="btn" id="rerun" hidden>Neu auswerten</button><button class="btn danger" id="delView" hidden>Video dieser Ansicht löschen</button></div>
+      </details>
+      <details class="fold"><summary>So gelingt die Aufnahme</summary>
+        <ul class="tips">
+          <li>Kamera auf <b>60 Bilder pro Sekunde</b> stellen (iPad: Einstellungen → Kamera → Video aufnehmen). Damit wird „Fuß vor der Hüfte“ deutlich genauer.</li>
+          <li>Tablet auf Hüfthöhe, 3–5 m Abstand, ruhig aufgestellt; bei Vorne und Hinten genau mittig zum Laufband.</li>
+          <li>Ganzer Körper mit Füßen im Bild, heller Raum, enge Kleidung, am besten Shorts.</li>
+          <li>Laufen: 10 Sekunden gleichmäßiges Tempo reichen. Gehen: möglichst 20 Sekunden, damit genug Schritte zusammenkommen.</li>
+        </ul>
+      </details>
+    </aside>
+
+    <aside class="panel" data-in="ergebnis" aria-label="Die wichtigsten Werte">
+      <h2 id="keysT">Die 5 wichtigsten Werte</h2>
+      <div id="keys"></div>
+      <p class="small muted keyf">Wert antippen: Das Video springt zur passenden Stelle.</p>
+    </aside>
+
+    <aside class="panel" data-in="details" aria-label="Alle Kennwerte dieser Ansicht">
+      <h2>Alle Werte dieser Ansicht</h2>
       <div id="metrics"></div>
       <p class="small muted" style="margin:10px 0 0">Orientierungswerte für Freizeitsportler:innen; sie hängen von Tempo, Körpergröße und Untergrund ab.</p>
-      <div class="ctl"><button class="btn" id="rerun" hidden>Neu auswerten</button><button class="btn danger" id="delView" hidden>Video dieser Ansicht löschen</button></div>
     </aside>
   </div>
-</main>
 
-<section class="band" style="padding-top:8px">
-  <div class="wrap two">
-    <div>
-      <h2 id="kTitle">Kniebeugung über den Schrittzyklus</h2>
-      <div class="fig" id="kfig"><svg id="ksvg" role="img" aria-label="Winkel über den Schrittzyklus"></svg></div>
-    </div>
-    <div>
-      <h2>Bodenkontakte</h2>
-      <div class="tl" id="tl"></div>
-      <div class="sym" id="sym"></div>
-    </div>
-  </div>
-</section>
-
-<section class="band" id="gsBand" hidden style="padding-top:8px">
-  <div class="wrap">
-    <h2>Gangsicherheit</h2>
-    <p class="small muted" style="margin-top:-6px">Einordnung der gemessenen Gangwerte nach Merkmalen, die in Studien mit Stürzen zusammenhängen. Kein standardisierter Sturztest; je mehr Ansichten aufgenommen sind, desto vollständiger.</p>
-    <div id="gs"></div>
-  </div>
-</section>
-
-<section class="band" style="padding-top:8px">
-  <div class="wrap">
+  <div class="wrap" data-in="uebungen">
     <h2>Auffälligkeiten und Übungen</h2>
     <p class="small muted" style="margin-top:-6px">Vorschläge aus den Messwerten. Abwählen, was nicht passt; nur Angehaktes kommt in den Kundenbericht.</p>
     <div class="advg" id="adv"></div>
-    <label class="fld" style="margin-top:14px"><span>Eigene Übungen und Hinweise für den Kundenbericht</span><textarea id="extra" placeholder="z. B. 2× pro Woche Kraftzirkel, Schuhberatung, nächster Termin in 6 Wochen"></textarea></label>
-  </div>
-</section>
-
-<section class="band" style="padding-top:8px">
-  <div class="wrap">
-    <h2>Einzelne Schritte</h2>
-    <div class="scroll"><table id="steps"><thead><tr id="stHead"></tr></thead><tbody></tbody></table></div>
-  </div>
-</section>
-
-<section class="band" style="padding-top:8px">
-  <div class="wrap out">
-    <div>
-      <h2>Einschätzung und Export</h2>
-      <label for="note" class="small muted">Notiz zum Termin (wird automatisch gespeichert und erscheint im Bericht)</label>
-      <textarea id="note" placeholder="Auffälligkeiten, Empfehlungen, nächste Übungen"></textarea>
-      <div class="ctl"><button class="btn pri" id="custRep">Kundenbericht</button><button class="btn" id="dl">Technischer Bericht</button><button class="btn" id="csv">Messdaten (CSV)</button><button class="btn" id="copy">Zusammenfassung kopieren</button></div>
-      <div class="msg" id="msg" role="status"></div>
+    <div class="out" style="margin-top:22px">
+      <label class="fld"><span>Eigene Übungen und Hinweise für den Kundenbericht</span><textarea id="extra" placeholder="z. B. 2× pro Woche Kraftzirkel, Schuhberatung, nächster Termin in 6 Wochen"></textarea></label>
+      <label class="fld"><span>Notiz zum Termin (wird automatisch gespeichert)</span><textarea id="note" placeholder="Auffälligkeiten, Empfehlungen, nächste Schritte"></textarea></label>
     </div>
+    <div class="ctl"><button class="btn pri" id="custRep">Kundenbericht</button></div>
+  </div>
+
+  <div class="wrap det" data-in="details">
+    <div class="two">
+      <div>
+        <h2 id="kTitle">Kniebeugung über den Schrittzyklus</h2>
+        <div class="fig" id="kfig"><svg id="ksvg" role="img" aria-label="Winkel über den Schrittzyklus"></svg></div>
+      </div>
+      <div>
+        <h2>Bodenkontakte</h2>
+        <div class="tl" id="tl"></div>
+        <div class="sym" id="sym"></div>
+      </div>
+    </div>
+    <div id="gsBand" hidden>
+      <h2>Gangsicherheit im Einzelnen</h2>
+      <p class="small muted" style="margin-top:-6px">Einordnung nach Merkmalen, die in Studien mit Stürzen zusammenhängen. Kein standardisierter Sturztest; je mehr Ansichten aufgenommen sind, desto vollständiger.</p>
+      <div id="gs"></div>
+    </div>
+    <details class="fold"><summary>Einzelne Schritte als Tabelle</summary>
+      <div class="scroll"><table id="steps"><thead><tr id="stHead"></tr></thead><tbody></tbody></table></div>
+    </details>
     <div>
-      <h2>So gelingt die Aufnahme</h2>
-      <ul class="tips">
-        <li>Oben die Perspektive wählen (Seite rechts = rechtes Bein zur Kamera, Seite links, Vorne, Hinten), dann „Video aufnehmen“. Nach dem Stoppen startet die Auswertung von selbst und wird gespeichert.</li>
-        <li>Tablet auf Hüfthöhe, 3–5 m Abstand, ruhig aufgestellt; bei Vorne und Hinten genau mittig zum Laufband.</li>
-        <li>Ganzer Körper inklusive Füße im Bild, heller Raum, eng anliegende Kleidung, Shorts für die Kniewinkel.</li>
-        <li>6–12 Sekunden gleichmäßiges Tempo reichen; ausgewertet werden die ersten 12 Sekunden. Bei Zeitlupe (120/240 fps) das rechts einstellen.</li>
-        <li>Zum Zeigen „Großansicht“ antippen und mit dem Regler Bild für Bild durchgehen.</li>
-      </ul>
+      <h2>Export</h2>
+      <div class="ctl"><button class="btn" id="dl">Technischer Bericht</button><button class="btn" id="csv">Messdaten (CSV)</button><button class="btn" id="copy">Zusammenfassung kopieren</button></div>
       <p class="small muted">Zweidimensionale Schätzung aus Videos; keine ärztliche oder physiotherapeutische Diagnose. Am aussagekräftigsten ist der Vergleich derselben Person bei gleichem Tempo über die Zeit.</p>
     </div>
   </div>
-</section>
+</main>
 </div>
+<div class="toast" id="msg" role="status"></div>
 
 <div class="live" id="live" hidden role="dialog" aria-modal="true" aria-labelledby="liveT">
   <div class="live-top">
@@ -277,20 +287,21 @@
   <div class="wrap small muted">Laufschule Langefit · Videos und Messwerte liegen in der Datenbank der Laufschule (Supabase, EU-Rechenzentrum) und sind nur für angemeldete Teammitglieder sichtbar.</div>
 </footer>
 
-<script src="config.js?v=11"></script>
-<script src="lib/supabase.js?v=11"></script>
+<script src="config.js?v=12"></script>
+<script src="lib/supabase.js?v=12"></script>
 <script src="mp/pose.js"></script>
-<script src="js/core.js?v=11"></script>
-<script src="js/skel.js?v=11"></script>
-<script src="js/gaitsafety.js?v=11"></script>
-<script src="js/advice.js?v=11"></script>
-<script src="js/report.js?v=11"></script>
-<script src="js/plan.js?v=11"></script>
-<script src="js/analysis.js?v=11"></script>
-<script src="js/compare.js?v=11"></script>
-<script src="js/livemetrics.js?v=11"></script>
-<script src="js/livecam.js?v=11"></script>
-<script src="js/live.js?v=11"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/core.js?v=12"></script>
+<script src="js/skel.js?v=12"></script>
+<script src="js/gaitsafety.js?v=12"></script>
+<script src="js/advice.js?v=12"></script>
+<script src="js/report.js?v=12"></script>
+<script src="js/plan.js?v=12"></script>
+<script src="js/analysis.js?v=12"></script>
+<script src="js/result.js?v=12"></script>
+<script src="js/compare.js?v=12"></script>
+<script src="js/livemetrics.js?v=12"></script>
+<script src="js/livecam.js?v=12"></script>
+<script src="js/live.js?v=12"></script>
+<script src="js/app.js?v=12"></script>
 </body>
 </html>

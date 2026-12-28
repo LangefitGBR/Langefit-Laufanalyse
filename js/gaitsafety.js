@@ -17,6 +17,7 @@ const lvl=(v,watch,bad)=>!Number.isFinite(v)?"":v>=bad?"bad":v>=watch?"watch":"o
 const lvlLo=(v,watch,bad)=>!Number.isFinite(v)?"":v<bad?"bad":v<watch?"watch":"ok";
 
 function assess(sums){
+ const O=LF.overall(sums||{});
  const all=Object.values(sums||{}).filter(Boolean),fr=[sums.back,sums.front].filter(Boolean),M=[];
  if(!all.length)return{items:[],level:""};
  const sp=avg(all.map(s=>s.speed)),ms=sp/3.6;
@@ -25,24 +26,30 @@ function assess(sums){
  const cv=avg(all.map(s=>s.cvStride));
  M.push({k:"cv",t:"Gleichmäßigkeit der Schritte",v:Number.isFinite(cv)?"Schwankung "+f0(cv,1)+" %":"zu wenige Schritte im Video",s:lvl(cv,5,7),
   w:"Wie stark die Zeit von Schritt zu Schritt schwankt. Unregelmäßige Schritte hängen mit Stürzen zusammen."});
- const sym=avg(all.map(s=>s.sym));
- M.push({k:"sym",t:"Rechts und links gleich",v:Number.isFinite(sym)?"Unterschied "+f0(sym,0)+" %":"–",s:lvl(sym,5,10),
+ const sym=O.sym;
+ M.push({k:"sym",t:"Rechts und links gleich",v:Number.isFinite(sym)?"Unterschied "+f0(sym,0)+" %"+(sym>=5?", "+(O.symSide=="R"?"rechts":"links")+" kürzer":""):"Ansicht hinten oder beide Seiten aufnehmen",s:lvl(sym,5,10),
   w:"Unterschied der Bodenkontaktzeit zwischen den Beinen, z. B. durch Schonung oder Schwäche einer Seite."});
- const lean=avg(fr.map(s=>s.lean));
- M.push({k:"lean",t:"Oberkörper seitlich",v:Number.isFinite(lean)?f0(lean,1)+"° zur Standbeinseite":"Ansicht vorne oder hinten aufnehmen",s:lvl(lean,4,7),
+ const lr=avg(fr.map(s=>s.nR)),ll=avg(fr.map(s=>s.nL)),lean=Math.max(Number.isFinite(lr)?lr:-99,Number.isFinite(ll)?ll:-99)>-99?Math.max(lr||-99,ll||-99):NaN;
+ M.push({k:"lean",t:"Oberkörper seitlich",v:Number.isFinite(lean)?f0(lean,1)+"° nach "+(lr>=ll?"rechts":"links"):"Ansicht vorne oder hinten aufnehmen",s:lvl(lean,4,7),
   w:"Starkes seitliches Ausweichen des Rumpfes gleicht oft schwache Hüftmuskeln aus und macht den Gang unruhiger."});
  const cross=avg(fr.map(s=>s.cross)),sw=avg(fr.map(s=>s.sw)),cs=lvl(cross,10,25),ws=Number.isFinite(sw)&&sw>=20?"watch":"";
  M.push({k:"base",t:"Spur der Füße",v:Number.isFinite(cross)?(cross>=10?f0(cross,0)+" % der Schritte über der Mitte":Number.isFinite(sw)?"Spurbreite "+f0(sw,0)+" cm":"unauffällig"):"Ansicht vorne oder hinten aufnehmen",
   s:cs=="bad"?"bad":cs=="watch"||ws?"watch":cs,w:"Füße, die über die Mitte kreuzen, und eine sehr breite Spur sind beides Zeichen für ein unsicheres Gleichgewicht."});
  const cad=avg(all.map(s=>s.cad));
- M.push({k:"cad",t:"Kadenz",v:Number.isFinite(cad)?f0(cad,0)+" Schritte/min":"–",s:Number.isFinite(cad)&&cad<100?"watch":Number.isFinite(cad)?"ok":"",
+ M.push({k:"cad",t:"Kadenz",v:Number.isFinite(cad)?f0(cad,0)+" Schritte/min"+(ms>0?" · Schrittlänge "+f0(ms*60/cad*100,0)+" cm":""):"–",s:Number.isFinite(cad)&&cad<100?"watch":Number.isFinite(cad)?"ok":"",
   w:"Sehr wenige Schritte pro Minute gehen oft mit kurzen, vorsichtigen Schritten einher."});
+ const lifted=all.some(s=>!s.unsure&&Number.isFinite(s.cad));
+ M.push({k:"lift",t:"Füße abheben",v:O.shuffle?"heben kaum ab":lifted?"heben deutlich ab":"nicht sicher erkannt",s:O.shuffle?"watch":lifted?"ok":"",
+  w:"Füße, die beim Vorschwingen kaum vom Boden kommen, bleiben leichter hängen. Im Video gegenprüfen."});
  const bad=M.filter(m=>m.s=="bad").length,watch=M.filter(m=>m.s=="watch").length,done=M.filter(m=>m.s).length;
- return{items:M,bad,watch,level:!done?"":bad>=2?"r":bad||watch?"y":"g"}}
+ return{items:M,bad,watch,done,held:held(),level:!done?"":bad>=2?"r":bad||watch?"y":"g"}}
 
-function text(a){return a.level=="r"?"Mehrere Hinweise auf einen unsicheren Gang. Kraft- und Gleichgewichtstraining empfohlen; bei Stürzen oder Schwindel ärztlich abklären lassen.":
+/* im Reiter Aufnahme angetippt: hält sich fest oder nutzt eine Gehhilfe */
+const held=()=>{const n=$("#note");return!!n&&/^Bedingungen:.*(festgehalten|Gehhilfe)/m.test(n.value)};
+function text(a){return base(a)+(a.level&&a.held?" Mit Halt gemessen: Ohne Halt kann der Gang deutlich unsicherer sein.":"")}
+function base(a){return a.level=="r"?"Mehrere Hinweise auf einen unsicheren Gang. Kraft- und Gleichgewichtstraining empfohlen; bei Stürzen oder Schwindel ärztlich abklären lassen.":
  a.level=="y"?"Einzelne Hinweise. Im Blick behalten und gezielt Gleichgewicht trainieren.":
- a.level=="g"?"Keine Hinweise auf einen unsicheren Gang in den gemessenen Werten.":""}
+ a.level=="g"?"Keine Hinweise in "+a.done+" von "+a.items.length+" Merkmalen.":""}
 
 function render(){const band=$("#gsBand");if(!band||!window.Ana)return;const sums=Ana.sums();
  if(Ana.mode()!="walk"||!Object.keys(sums).length){band.hidden=true;return}band.hidden=false;

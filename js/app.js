@@ -7,9 +7,10 @@ const needPw=/type=(invite|recovery)/.test(location.hash);
 const sb=DEMO?null:supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,team=false,teamErr="",ctx=null,clients=[],pending=0,inited=false;
 const SCR=["scrLogin","scrClients","scrClient","scrSession","scrCompare"],ACT=["actClients","actClient","actSession"];
-function show(scr,act){for(const s of SCR)$("#"+s).hidden=s!=scr;for(const a of ACT)$("#"+a).hidden=a!=act;window.scrollTo(0,0)}
+function show(scr,act){document.body.dataset.scr=scr;for(const s of SCR)$("#"+s).hidden=s!=scr;for(const a of ACT)$("#"+a).hidden=a!=act;window.scrollTo(0,0)}
 function crumbs(parts){const c=$("#crumbs");c.textContent="";parts.forEach((p,i)=>{if(i)c.append(" / ");if(p.href){const a=document.createElement("a");a.className="crumb";a.href=p.href;a.textContent=p.t;c.append(a)}else c.append(p.t)})}
 function saveState(t,cls){const e=$("#saveState");e.textContent=t||"";e.className="save "+(cls||"")}
+let navN=0;/* zählt Seitenwechsel: Antworten einer verlassenen Seite werden verworfen */
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const dDE=s=>s?new Date(s+"T12:00:00").toLocaleDateString("de-DE",{day:"numeric",month:"short",year:"numeric"}):"–";
 function ask(title,body,yes,cb){$("#dlgT").textContent=title;$("#dlgBody").textContent=body;$("#dlgYes").textContent=yes||"OK";$("#dlg").hidden=false;$("#dlgYes").focus();
@@ -54,22 +55,29 @@ $("#cmpGo").onclick=()=>{if(cmpSel.length!=2||!cur||!cur.sessions)return;const s
 const avg=a=>{a=a.filter(Number.isFinite);return a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN};
 function sumOf(s,v){const a=(s.analyses||[]).find(x=>x.view==v);return a&&a.summary||null}
 function frontOf(s){return sumOf(s,"back")||sumOf(s,"front")}
-async function routeClient(id){show("scrClient","actClient");cmpSel=[];cmpUpdate();crumbs([{t:"Kund:innen",href:"#kunden"}]);saveState("");
+async function routeClient(id){const my=navN;show("scrClient","actClient");cmpSel=[];cmpUpdate();crumbs([{t:"Kund:innen",href:"#kunden"}]);saveState("");
  if(id=="neu"){cur={id:null,name:"",height_cm:null,birth_year:null,notes:""};fillClient();$("#title").textContent="Neue Person";$("#actClient").hidden=true;$("#clDelete").hidden=true;$("#trend").innerHTML="";$("#sessRows").innerHTML="";$("#sessEmpty").hidden=false;$("#sessEmpty").textContent="Erst speichern, dann können Termine angelegt werden.";$("#clName").focus();return}
  try{cur=await q(sb.from("clients").select("*").eq("id",id).single());fillClient();$("#title").textContent=cur.name;$("#clDelete").hidden=false;
-  const ses=await q(sb.from("sessions").select("id,session_date,mode,note,created_at,analyses(view,summary,video_path,frames_path)").eq("client_id",id).order("session_date",{ascending:false}).order("created_at",{ascending:false}));
-  cur.sessions=ses;renderSessions(ses)}catch(e){fail(e,"Profil konnte nicht geladen werden")}}
+  const ses=await q(sb.from("sessions").select("id,session_date,mode,note,created_at,analyses(id,view,swap,slow,height_cm,summary,video_path,frames_path)").eq("client_id",id).order("session_date",{ascending:false}).order("created_at",{ascending:false}));
+  if(my!=navN)return;cur.sessions=ses;renderSessions(ses);refreshOld(ses,my)}catch(e){fail(e,"Profil konnte nicht geladen werden")}}
+/* Termine aus der alten Berechnung einmalig aus den gespeicherten Bewegungsdaten nachrechnen, damit der Verlauf vergleichbar bleibt */
+async function refreshOld(ses,my){let n=0;for(const s of ses)for(const a of s.analyses||[]){if(!a.frames_path||(a.summary&&a.summary.calc>=A.CALC))continue;
+  try{const{data,error}=await sb.storage.from(BUCKET).download(a.frames_path);if(my!=navN)return;if(error||!data)continue;const sum=A.recalc(a.view,JSON.parse(await data.text()),{swap:a.swap,slow:a.slow,height:a.height_cm||cur.height_cm,speed:a.summary&&a.summary.speed,mode:s.mode});if(!sum)continue;
+   await q(sb.from("analyses").update({summary:sum}).eq("id",a.id));a.summary=sum;n++}catch(e){console.error(e)}}
+ if(n&&my==navN)renderSessions(ses)}
 function fillClient(){$("#clName").value=cur.name||"";$("#clHeight").value=cur.height_cm||"";$("#clBirth").value=cur.birth_year||"";$("#clNotes").value=cur.notes||""}
 function renderSessions(ses){
  const tags={sideR:"SR",sideL:"SL",front:"V",back:"H"};
- $("#sessRows").innerHTML=ses.map(s=>{const sR=sumOf(s,"sideR"),sL=sumOf(s,"sideL"),fr=frontOf(s),cad=avg((s.analyses||[]).map(a=>a.summary&&a.summary.cad)),spd=avg((s.analyses||[]).map(a=>a.summary&&a.summary.speed)),sl=avg((s.analyses||[]).map(a=>a.summary&&a.summary.stepLen));
-  const dg=(v,d)=>Number.isFinite(v)?f0(v,d)+"°":"–";
-  return`<tr><td><input type="checkbox" data-cmp="${s.id}" aria-label="Termin ${dDE(s.session_date)} zum Vergleich auswählen" ${cmpSel.includes(s.id)?"checked":""}></td><td><a href="#termin/${s.id}">${dDE(s.session_date)}</a></td><td>${s.mode=="walk"?"Gehen":"Laufen"}</td><td>${(s.analyses||[]).map(a=>`<span class="tag" title="${esc(VN[a.view]||a.view)}">${tags[a.view]||"?"}</span>`).join("")||"–"}</td><td>${Number.isFinite(spd)?f0(spd,1)+" km/h":"–"}</td><td>${f0(cad)}</td><td>${Number.isFinite(sl)?f0(sl,2)+" m":"–"}</td><td>${dg(sR&&sR.kIC)} / ${dg(sL&&sL.kIC)}</td><td>${dg(fr&&fr.aR,1)} / ${dg(fr&&fr.aL,1)}</td><td>${dg(fr&&fr.dR,1)} / ${dg(fr&&fr.dL,1)}</td></tr>`}).join("");
+ const any=(s,k)=>avg((s.analyses||[]).map(a=>a.summary&&a.summary[k])),dg=(v,d)=>Number.isFinite(v)?f0(v,d)+"°":"–";
+ $("#sessRows").innerHTML=ses.map(s=>{const sR=sumOf(s,"sideR"),sL=sumOf(s,"sideL"),fr=frontOf(s),spd=any(s,"speed");
+  return`<tr><td><input type="checkbox" data-cmp="${s.id}" aria-label="Termin ${dDE(s.session_date)} zum Vergleich auswählen" ${cmpSel.includes(s.id)?"checked":""}></td><td><a href="#termin/${s.id}">${dDE(s.session_date)}</a><span class="d">${s.mode=="walk"?"Gehen":"Laufen"}</span></td><td>${(s.analyses||[]).map(a=>`<span class="tag" title="${esc(VN[a.view]||a.view)}">${tags[a.view]||"?"}</span>`).join("")||"–"}</td><td>${Number.isFinite(spd)?f0(spd,1)+" km/h":"–"}</td><td>${dg(fr&&fr.dR,1)} / ${dg(fr&&fr.dL,1)}</td><td>${f0(any(s,"cad"))}</td><td>${dg(fr&&fr.aR,1)} / ${dg(fr&&fr.aL,1)}</td><td>${sR||sL?f0(sR&&sR.over)+" / "+f0(sL&&sL.over)+" cm":"–"}</td><td>${dg(any(s,"trunk"),1)}</td></tr>`}).join("");
  $("#sessEmpty").hidden=!!ses.length;$("#sessEmpty").textContent="Noch keine Termine. Oben „Neuer Termin“ antippen.";
- const chrono=ses.slice().reverse(),M=[["Kadenz","Schritte/min",s=>avg((s.analyses||[]).map(a=>a.summary&&a.summary.cad)),0],["Schrittlänge","m",s=>avg((s.analyses||[]).map(a=>a.summary&&a.summary.stepLen)),2],["Knie beim Aufsatz","°",s=>avg([sumOf(s,"sideR"),sumOf(s,"sideL")].map(x=>x&&x.kIC)),0],["Knie nach innen (max. Seite)","°",s=>{const f=frontOf(s);return f?Math.max(f.aR??-99,f.aL??-99):NaN},1],["Beckenabsenkung (max. Seite)","°",s=>{const f=frontOf(s);return f?Math.max(f.dR??-99,f.dL??-99):NaN},1]];
+ /* Verlauf nur aus Terminen derselben Bewegungsart wie der letzte: Laufen und Gehen lassen sich nicht in einer Linie zeigen */
+ const md=ses.length?ses[0].mode:"run",mx=(s,k1,k2)=>{const f=frontOf(s);return f?Math.max(f[k1]??-99,f[k2]??-99):NaN};$("#trendT").textContent=ses.length?"Verlauf "+(md=="walk"?"Gehen":"Laufen"):"Verlauf";
+ const chrono=ses.filter(s=>s.mode==md).reverse(),M=[["Beckenabsenkung","°",s=>mx(s,"dR","dL"),1],["Kadenz","Schritte/min",s=>any(s,"cad"),0],["Knie nach innen","°",s=>mx(s,"aR","aL"),1],["Fuß vor der Hüfte","cm",s=>{const a=[sumOf(s,"sideR"),sumOf(s,"sideL")].map(x=>x&&x.over).filter(Number.isFinite);return a.length?Math.max(...a):NaN},0],["Rumpfvorlage","°",s=>any(s,"trunk"),1]];
  $("#trend").innerHTML=M.map(([t,u,fn,d])=>{const pts=chrono.map(s=>[s.session_date,fn(s)]).filter(p=>Number.isFinite(p[1])&&p[1]>-90);if(!pts.length)return"";const last=pts.at(-1)[1],prev=pts.length>1?pts.at(-2)[1]:NaN;
-  let spark="";if(pts.length>1){const ys=pts.map(p=>p[1]),lo=Math.min(...ys),hi=Math.max(...ys),rg=hi-lo||1;spark=`<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--tar)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${pts.map((p,i)=>(i/(pts.length-1)*100).toFixed(1)+","+(38-(p[1]-lo)/rg*34).toFixed(1)).join(" ")}"/></svg>`}
-  return`<div><span class="small muted">${t}</span><b>${f0(last,d)} ${u}</b><span class="small muted">${Number.isFinite(prev)?(last-prev>=0?"+":"")+f0(last-prev,d)+" seit "+dDE(pts.at(-2)[0]):pts.length+" Messung"}</span>${spark}</div>`}).join("")}
+  let spark="";if(pts.length>1){const ys=pts.map(p=>p[1]),lo=Math.min(...ys),hi=Math.max(...ys),rg=hi-lo||1;spark=`<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--tar)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${pts.map((p,i)=>(i/(pts.length-1)*100).toFixed(1)+","+(hi==lo?21:38-(p[1]-lo)/rg*34).toFixed(1)).join(" ")}"/></svg>`}
+  return`<div><span class="small muted">${t}</span><b>${f0(last,d)}${u=="°"?"°":`<small> ${u}</small>`}</b><span class="small muted">${Number.isFinite(prev)?(last-prev>=0?"+":"")+f0(last-prev,d)+" seit "+dDE(pts.at(-2)[0]):pts.length+" Messung"}</span>${spark}</div>`}).join("")}
 $("#clForm").onsubmit=async e=>{e.preventDefault();const row={name:$("#clName").value.trim(),height_cm:+$("#clHeight").value||null,birth_year:+$("#clBirth").value||null,notes:$("#clNotes").value.trim()||null};if(!row.name)return;
  try{saveState("Wird gespeichert …");if(cur.id){await q(sb.from("clients").update(row).eq("id",cur.id));Object.assign(cur,row);$("#title").textContent=row.name;saveState("Gespeichert ✓","ok")}
   else{const c=await q(sb.from("clients").insert(row).select().single());saveState("Angelegt ✓","ok");location.hash="#kunde/"+c.id}}catch(err){fail(err,"Nicht gespeichert")}};
@@ -80,20 +88,20 @@ $("#newRun").onclick=()=>{location.hash="#neu/"+cur.id+"/run"};$("#newWalk").onc
 
 /* ---------- Termin ---------- */
 function sessionHeader(){crumbs([{t:"Kund:innen",href:"#kunden"},{t:ctx.client.name,href:"#kunde/"+ctx.client.id}]);$("#title").textContent=(ctx.mode=="walk"?"Ganganalyse":"Laufanalyse")+" "+dDE(ctx.date)}
-async function routeNew(clientId,mode){show("scrSession","actSession");saveState("");
+async function routeNew(clientId,mode){const my=navN;show("scrSession","actSession");saveState("");
  try{const c=await q(sb.from("clients").select("id,name,height_cm").eq("id",clientId).single());
   ctx={id:null,client:c,mode:mode=="walk"?"walk":"run",date:today(),note:"",rows:{}};sessionHeader();
-  A.open({mode:ctx.mode,client:c.name,height:c.height_cm||178,date:ctx.date,note:""});saveState(c.height_cm?"":"Tipp: Körpergröße eintragen, sonst werden 178 cm angenommen.")}catch(e){fail(e,"Termin konnte nicht vorbereitet werden")}}
-async function routeSession(id){show("scrSession","actSession");saveState("Wird geladen …");
+  if(my!=navN)return;A.open({mode:ctx.mode,client:c.name,height:c.height_cm||178,date:ctx.date,note:"",tab:"aufnahme"});setTimeout(()=>{if(my==navN)A.warm()},700);saveState(c.height_cm?"":"Tipp: Körpergröße eintragen, sonst werden 178 cm angenommen.")}catch(e){fail(e,"Termin konnte nicht vorbereitet werden")}}
+async function routeSession(id){const my=navN;show("scrSession","actSession");saveState("Wird geladen …");
  try{const s=await q(sb.from("sessions").select("*,clients(id,name,height_cm),analyses(id,view,swap,slow,height_cm,summary,video_path,frames_path)").eq("id",id).single());
-  ctx={id:s.id,client:s.clients,mode:s.mode,date:s.session_date,note:s.note||"",rows:{}};sessionHeader();
-  ctx.plan=s.plan||null;A.open({mode:s.mode,client:s.clients.name,height:s.clients.height_cm||178,date:s.session_date,note:s.note||"",plan:s.plan||null});
-  const as=s.analyses||[];for(const a of as)ctx.rows[a.view]=a;
-  await Promise.all(as.map(async a=>{let frames=null,url="";
-   if(a.frames_path){const{data,error}=await sb.storage.from(BUCKET).download(a.frames_path);if(!error&&data)frames=JSON.parse(await data.text())}
-   if(a.video_path){const{data}=await sb.storage.from(BUCKET).createSignedUrl(a.video_path,4*3600);url=data&&data.signedUrl||""}
-   await A.addSaved(a.view,{frames,videoUrl:url,swap:a.swap,slow:a.slow,speed:a.summary&&a.summary.speed})}));
-  A.firstWithData();saveState(as.length?"Geladen ✓":"","ok")}catch(e){fail(e,"Termin konnte nicht geladen werden")}}
+  if(my!=navN)return;ctx={id:s.id,client:s.clients,mode:s.mode,date:s.session_date,note:s.note||"",rows:{}};sessionHeader();
+  ctx.plan=s.plan||null;A.open({mode:s.mode,client:s.clients.name,height:s.clients.height_cm||178,date:s.session_date,note:s.note||"",plan:s.plan||null,tab:(s.analyses||[]).length?"ergebnis":"aufnahme"});
+  const as=s.analyses||[],stale=[];for(const a of as)ctx.rows[a.view]=a;
+  await Promise.all(as.map(async a=>{const[fr,vid]=await Promise.all([
+    a.frames_path?sb.storage.from(BUCKET).download(a.frames_path).then(async({data,error})=>!error&&data?JSON.parse(await data.text()):null):null,
+    a.video_path?sb.storage.from(BUCKET).createSignedUrl(a.video_path,4*3600).then(({data})=>data&&data.signedUrl||""):""]);
+   if(my!=navN)return;A.addSaved(a.view,{frames:fr,videoUrl:vid,swap:a.swap,slow:a.slow,speed:a.summary&&a.summary.speed});if(fr&&!(a.summary&&a.summary.calc>=A.CALC))stale.push(a.view)}));
+  if(my!=navN)return;A.firstWithData();saveState("");A.loadVideos();for(const v of stale)await updateRow(v,true)}catch(e){fail(e,"Termin konnte nicht geladen werden")}}
 async function ensureSession(){if(ctx.id)return ctx.id;const s=await q(sb.from("sessions").insert({client_id:ctx.client.id,session_date:ctx.date,mode:ctx.mode,note:$("#note").value||null}).select("id").single());
  ctx.id=s.id;history.replaceState(null,"","#termin/"+s.id);if(ctx.plan)savePlan(ctx.plan);return s.id}
 async function savePlan(p){ctx.plan=p;if(DEMO||!ctx.id)return;pending++;try{const{error}=await sb.from("sessions").update({plan:p}).eq("id",ctx.id);if(error){if(/plan/.test(error.message||""))saveState("Übungsauswahl nicht gespeichert: In Supabase fehlt noch die Spalte „plan“ (SQL-Zeile ausführen).","bad");else throw error}else saveState("Übungen gespeichert ✓","ok")}catch(e){fail(e,"Übungen nicht gespeichert")}finally{pending--}}
@@ -110,8 +118,8 @@ async function saveView(view,file){if(DEMO){saveState("Demo-Modus: nicht gespeic
   saveState(big?"Messwerte gespeichert ✓ – Video größer als "+MAXMB+" MB, daher nicht gespeichert":"Gespeichert ✓ "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}),big?"bad":"ok")}
  catch(e){fail(e,"Speichern fehlgeschlagen")}finally{pending--}}
 const timers={};function later(k,fn,ms){clearTimeout(timers[k]);timers[k]=setTimeout(fn,ms||800)}
-async function updateRow(view){const row=ctx&&ctx.rows[view];if(!row||DEMO)return;const d=A.get(view);pending++;
- try{await q(sb.from("analyses").update({swap:d.swap,slow:d.slow,height_cm:d.height,summary:d.summary}).eq("id",row.id));saveState("Gespeichert ✓","ok")}catch(e){fail(e,"Nicht gespeichert")}finally{pending--}}
+async function updateRow(view,quiet){const row=ctx&&ctx.rows[view];if(!row||DEMO)return;const d=A.get(view);if(!d.summary)return;pending++;
+ try{await q(sb.from("analyses").update({swap:d.swap,slow:d.slow,height_cm:d.height,summary:d.summary}).eq("id",row.id));if(!quiet)saveState("Gespeichert ✓","ok")}catch(e){fail(e,"Nicht gespeichert")}finally{pending--}}
 window.AnaHooks={
  onAnalyzed:(v,file)=>saveView(v,file),
  onSettings:v=>later("set-"+v,()=>updateRow(v)),
@@ -138,8 +146,8 @@ async function routeCompare(a,b){show("scrCompare");saveState("Termine werden ge
 window.addEventListener("beforeunload",e=>{if(pending||A.busy()){e.preventDefault();e.returnValue=""}});
 
 /* ---------- Navigation ---------- */
-async function route(){
- if(DEMO){show("scrSession","actSession");crumbs([{t:"Laufschule Langefit"}]);$("#title").textContent="Lauf- und Ganganalyse";ctx={id:null,client:{name:"Beispiel"},mode:"run",rows:{}};return}
+async function route(){navN++;
+ if(DEMO){show("scrSession","actSession");crumbs([{t:"Laufschule Langefit"}]);$("#title").textContent="Lauf- und Ganganalyse";ctx={id:null,client:{name:"Beispiel"},mode:A.mode(),date:today(),rows:{}};return}
  if(!user||needPwNow){showLogin();return}
  if(!team){showLogin(teamErr?"Angemeldet als "+user.email+", aber die Teamliste konnte nicht gelesen werden ("+teamErr+"). Bitte die Datenbank-Freigaben prüfen (supabase/schema.sql, Abschnitt 5b).":"Du bist als "+user.email+" angemeldet, aber noch nicht für das Team freigeschaltet. Bitte die Inhaberin bzw. den Inhaber, deine E-Mail-Adresse in der Teamliste einzutragen.");$("#whoAm").hidden=false;return}
  if(A.busy()){saveState("Bitte warten, bis die Erkennung fertig ist.","bad");return}
