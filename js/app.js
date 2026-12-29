@@ -107,7 +107,7 @@ async function routeSession(id){const my=navN;show("scrSession","actSession");sa
 async function ensureSession(){if(ctx.id)return ctx.id;const s=await q(sb.from("sessions").insert({client_id:ctx.client.id,session_date:ctx.date,mode:ctx.mode,note:$("#note").value||null}).select("id").single());
  ctx.id=s.id;history.replaceState(null,"","#termin/"+s.id);if(ctx.plan)savePlan(ctx.plan);return s.id}
 async function savePlan(p){ctx.plan=p;if(DEMO||!ctx.id)return;pending++;try{const{error}=await sb.from("sessions").update({plan:p}).eq("id",ctx.id);if(error){if(/plan/.test(error.message||""))saveState("Übungsauswahl nicht gespeichert: In Supabase fehlt noch die Spalte „plan“ (SQL-Zeile ausführen).","bad");else throw error}else saveState("Übungen gespeichert ✓","ok")}catch(e){fail(e,"Übungen nicht gespeichert")}finally{pending--}}
-const extOf=f=>{const m=(f.name||"").match(/\.([a-z0-9]{2,5})$/i);return m?m[1].toLowerCase():(f.type&&f.type.includes("quicktime")?"mov":"mp4")};
+const extOf=f=>{const m=(f.name||"").match(/\.([a-z0-9]{2,5})$/i);return m?m[1].toLowerCase():(f.type&&f.type.includes("quicktime")?"mov":f.type&&f.type.includes("webm")?"webm":"mp4")};
 async function saveView(view,file){if(DEMO){saveState("Demo-Modus: nicht gespeichert");return}
  pending++;try{const sid=await ensureSession(),d=A.get(view),old=ctx.rows[view],stamp=Date.now(),base=ctx.client.id+"/"+sid+"/"+view+"-"+stamp;
   saveState("Bewegungsdaten werden gespeichert …");

@@ -65,6 +65,7 @@ Bei Gehanalysen erscheint automatisch der Abschnitt „Gangsicherheit“. Er ord
 | `js/core.js` | Analyse-Kern: Schritte, Winkel, Kennwerte, Orientierungswerte |
 | `js/analysis.js` | Analyse-Ansicht: Video, Skelett, Kurven, Export |
 | `js/result.js` | Ergebnisseite: Fazit, die wichtigsten Werte, Hinweise zur nächsten Aufnahme |
+| `js/reccam.js` | Videoaufnahme direkt über die Kamera (bis 1080p, 60 Bilder/s) |
 | `js/app.js` | Anmeldung, Kund:innen, Termine, Speichern |
 | `supabase/schema.sql` | Tabellen, Zugriffsregeln, Speicher (Neuinstallation) |
 | `supabase/update-2026-12.sql` | Update für bestehende Installationen: Sicherheit |

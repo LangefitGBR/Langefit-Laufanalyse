@@ -216,8 +216,13 @@ async function getPose(){if(!pose){if(!posing)posing=loadPose().finally(()=>{pos
 async function loadPose(){if(pose){pose.setOptions({modelComplexity:acc});return pose}if(typeof Pose==="undefined")throw new Error("Das Erkennungsmodell konnte nicht geladen werden.");
  const p=new Pose({locateFile:f=>POSE_BASE+f});p.setOptions({modelComplexity:acc,smoothLandmarks:true,enableSegmentation:false,minDetectionConfidence:.5,minTrackingConfidence:.5});p.onResults(r=>poseCb&&poseCb(r));await Promise.race([p.initialize(),new Promise((_,no)=>setTimeout(()=>no(new Error("Das Erkennungsmodell lädt nicht (nach 60 s abgebrochen).")),60000))]);pose=p;return p}
 function makeVideo(src,cross){const v=document.createElement("video");v.muted=true;v.playsInline=true;v.setAttribute("playsinline","");v.preload="auto";if(cross)v.crossOrigin="anonymous";v.src=src;v.play().catch(()=>{});return v}
-function waitVideo(v,ms){return new Promise((ok,no)=>{if(v.readyState>=2)ok();v.onloadeddata=ok;v.oncanplay=ok;v.onerror=()=>no(new Error("Dieses Videoformat kann der Browser nicht öffnen."));setTimeout(()=>no(new Error("Das Video lädt nicht (nach "+Math.round(ms/1000)+" s abgebrochen).")),ms)})}
-async function onFile(e){const file=e.target.files[0];e.target.value="";if(!file||st.busy)return;
+function waitVideo(v,ms){return new Promise((ok,no)=>{if(v.readyState>=2)ok();v.onloadeddata=ok;v.oncanplay=ok;v.onerror=()=>no(new Error("Dieses Videoformat kann der Browser nicht öffnen."));setTimeout(()=>no(new Error("Das Video lädt nicht (nach "+Math.round(ms/1000)+" s abgebrochen).")),ms)}).then(()=>fixDur(v))}
+/* Direkt aufgenommene Videos nennen ihre Länge oft erst, wenn man einmal ans Ende springt */
+async function fixDur(v){if(Number.isFinite(v.duration)&&v.duration>0)return;v.pause();
+ await new Promise(ok=>{const f=()=>{if(Number.isFinite(v.duration)){v.removeEventListener("durationchange",f);ok()}};v.addEventListener("durationchange",f);setTimeout(ok,4000);v.currentTime=1e7});
+ await new Promise(ok=>{v.addEventListener("seeked",ok,{once:true});setTimeout(ok,1500);v.currentTime=0})}
+function onFile(e){const file=e.target.files[0];e.target.value="";return takeFile(file)}
+async function takeFile(file){if(!file||st.busy)return;
  const view=st.view,o=V[view],first=Object.values(V).every(x=>x.demo),v=makeVideo(URL.createObjectURL(file));
  st.busy=true;setBig(false);over.classList.add("on");$("#ovT").textContent="Video wird geladen …";ovB.style.width="0";$("#ovS").textContent="";
  try{await waitVideo(v,20000);v.pause();if(!v.videoWidth)throw new Error("Das Video hat kein lesbares Bild.");
@@ -231,6 +236,9 @@ async function onFile(e){const file=e.target.files[0];e.target.value="";if(!file
  sayRes(o,VN[view]+": ");
  if(o.frames.length&&H().onAnalyzed)H().onAnalyzed(view,file)}
 $("#file").onchange=onFile;$("#rec").onchange=onFile;
+/* Aufnahme direkt über die Kamera (reccam.js); ohne Unterstützung öffnet das Dateifeld wie bisher die Kamera-App */
+$('label[for="rec"]').onclick=e=>{if(!window.RecCam||!RecCam.ok())return;e.preventDefault();if(st.busy)return;setPlay(false);
+ const walk=st.mode=="walk";RecCam.open({title:VN[st.view]+" aufnehmen",need:walk?20:10,hint:walk?"20 Sekunden gehen":"10 Sekunden gleichmäßig laufen",onFile:takeFile,onFallback:()=>$("#rec").click()})};
 $("#rerun").onclick=async()=>{const view=st.view,o=V[view],v=o.video;if(!v||st.busy)return;
  st.busy=true;setPlay(false);setBig(false);over.classList.add("on");$("#ovT").textContent="Wird neu ausgewertet …";ovB.style.width="0";$("#ovS").textContent=acc==2?"Hohe Genauigkeit":"Standard-Erkennung";
  const keep={frames:o.frames,swap:o.swap};o.frames=[];
